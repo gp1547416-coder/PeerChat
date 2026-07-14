@@ -1,555 +1,2644 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Gray Chat – Real P2P</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-    <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peer Chat</title>
     <style>
         :root {
-            --bg-primary: #0f0f11;
-            --bg-secondary: #18181b;
-            --bg-tertiary: #232326;
-            --bg-hover: #2c2c30;
-            --bg-input: #2a2a2e;
-            --border-color: #2f2f33;
-            --border-light: #3d3d42;
-            --text-primary: #f0f0f2;
-            --text-secondary: #a8a8b3;
-            --text-muted: #71717a;
-            --accent: #7b8c9e;
-            --accent-hover: #9aabbb;
-            --accent-dim: rgba(123, 140, 158, 0.15);
-            --shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
-            --radius: 10px;
+            --bg-primary: #313338;
+            --bg-secondary: #2b2d31;
+            --bg-tertiary: #1e1f22;
+            --bg-input: #383a40;
+            --text-primary: #f2f3f5;
+            --text-secondary: #b5bac1;
+            --text-muted: #949ba4;
+            --text-link: #00a8fc;
+            --brand: #5865f2;
+            --brand-hover: #4752c4;
+            --brand-light: #7983f5;
+            --red: #da373c;
+            --green: #23a55a;
+            --yellow: #f0b232;
+            --orange: #f26522;
+            --channel-hover: #35373c;
+            --channel-active: #404249;
+            --channel-selected: #42444d;
+            --user-hover: #36383f;
+            --border: #3f4147;
+            --scrollbar-thumb: #1a1b1e;
+            --scrollbar-track: transparent;
+            --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.4);
+            --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.3);
+            --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
             --radius-sm: 6px;
-            --transition: 0.2s ease;
-            --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            --sidebar-width: 260px;
-            --header-height: 52px;
+            --radius-md: 10px;
+            --radius-lg: 16px;
+            --radius-xl: 20px;
+            --transition-fast: 0.15s ease;
+            --transition-normal: 0.25s ease;
+            --font-sans: 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif;
+            --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
         }
-        * { margin:0; padding:0; box-sizing:border-box; }
-        html, body {
-            height:100%;
-            font-family:var(--font);
-            background:var(--bg-primary);
-            color:var(--text-primary);
-            overflow:hidden;
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
         }
-        ::-webkit-scrollbar { width:4px; height:4px; }
-        ::-webkit-scrollbar-track { background:transparent; }
-        ::-webkit-scrollbar-thumb { background:var(--border-light); border-radius:4px; }
-        ::-webkit-scrollbar-thumb:hover { background:var(--text-muted); }
-        .app { display:flex; height:100vh; width:100vw; overflow:hidden; background:var(--bg-primary); }
-        .sidebar {
-            width:var(--sidebar-width); min-width:var(--sidebar-width);
-            background:var(--bg-secondary); display:flex; flex-direction:column;
-            border-right:1px solid var(--border-color); height:100vh; overflow:hidden; flex-shrink:0; z-index:2;
+
+        html,
+        body {
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            font-family: var(--font-sans);
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            user-select: none;
+            -webkit-user-select: none;
         }
-        .server-header { display:flex; align-items:center; gap:12px; padding:14px 18px; border-bottom:1px solid var(--border-color); min-height:var(--header-height); background:var(--bg-secondary); cursor:default; user-select:none; }
-        .server-icon { width:34px; height:34px; border-radius:var(--radius-sm); background:linear-gradient(145deg,#3a3a40,#222226); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px; color:var(--text-primary); border:1px solid var(--border-light); flex-shrink:0; }
-        .server-name { font-weight:700; font-size:15px; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-        .server-badge { margin-left:auto; font-size:10px; background:var(--accent-dim); color:var(--accent); padding:2px 10px; border-radius:20px; font-weight:500; border:1px solid rgba(123,140,158,0.2); }
-        .channel-section { padding:12px 14px 4px; flex:1; overflow-y:auto; overflow-x:hidden; }
-        .channel-heading { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-muted); padding:6px 4px 8px; display:flex; align-items:center; justify-content:space-between; }
-        .channel-item { display:flex; align-items:center; gap:10px; padding:6px 10px; border-radius:var(--radius-sm); cursor:default; color:var(--text-secondary); font-size:14px; font-weight:500; margin-bottom:1px; }
-        .channel-item .hash { color:var(--text-muted); font-weight:400; font-size:15px; opacity:0.7; }
-        .channel-item .channel-name { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-        .user-section { padding:8px 14px 14px; border-top:1px solid var(--border-color); max-height:200px; overflow-y:auto; flex-shrink:0; }
-        .user-heading { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-muted); padding:6px 4px 8px; display:flex; align-items:center; justify-content:space-between; }
-        .user-heading .count { font-weight:400; font-size:10px; background:var(--bg-tertiary); padding:1px 8px; border-radius:20px; }
-        .user-item { display:flex; align-items:center; gap:10px; padding:4px 8px; border-radius:var(--radius-sm); transition:var(--transition); cursor:default; margin-bottom:1px; }
-        .user-item:hover { background:var(--bg-hover); }
-        .user-avatar { width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:#fff; flex-shrink:0; position:relative; background:#3d3d42; }
-        .user-avatar .status-dot { position:absolute; bottom:-1px; right:-1px; width:10px; height:10px; border-radius:50%; border:2px solid var(--bg-secondary); background:#23a55a; }
-        .user-name { font-size:13px; font-weight:500; color:var(--text-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-        .user-name.you { color:var(--accent); }
-        .main { flex:1; display:flex; flex-direction:column; background:var(--bg-primary); min-width:0; height:100vh; }
-        .chat-header { display:flex; align-items:center; padding:0 22px; min-height:var(--header-height); border-bottom:1px solid var(--border-color); background:var(--bg-secondary); flex-shrink:0; gap:12px; flex-wrap:wrap; }
-        .room-info { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-        .room-id { font-size:13px; background:var(--bg-tertiary); padding:2px 10px; border-radius:20px; color:var(--accent); font-weight:500; letter-spacing:0.3px; border:1px solid var(--border-light); cursor:pointer; transition:var(--transition); }
-        .room-id:hover { background:var(--bg-hover); }
-        .header-actions { margin-left:auto; display:flex; gap:6px; color:var(--text-muted); }
-        .header-actions button { background:none; border:none; color:var(--text-muted); font-size:16px; cursor:pointer; padding:6px 8px; border-radius:var(--radius-sm); transition:var(--transition); }
-        .header-actions button:hover { background:var(--bg-hover); color:var(--text-primary); }
-        .join-input { display:flex; align-items:center; gap:6px; background:var(--bg-input); border-radius:var(--radius-sm); padding:2px 6px 2px 10px; border:1px solid var(--border-color); }
-        .join-input input { background:transparent; border:none; color:var(--text-primary); font-size:13px; padding:4px 0; width:90px; outline:none; font-family:var(--font); }
-        .join-input input::placeholder { color:var(--text-muted); }
-        .join-input button { background:var(--accent); border:none; color:#fff; padding:4px 10px; border-radius:var(--radius-sm); font-size:12px; cursor:pointer; font-weight:600; transition:var(--transition); }
-        .join-input button:hover { background:var(--accent-hover); }
-        .messages { flex:1; overflow-y:auto; padding:16px 22px 8px; display:flex; flex-direction:column; gap:2px; background:var(--bg-primary); }
-        .message-date-divider { display:flex; align-items:center; justify-content:center; margin:12px 0 14px; font-size:12px; color:var(--text-muted); font-weight:500; }
-        .message-date-divider::before, .message-date-divider::after { content:''; flex:1; height:1px; background:var(--border-color); margin:0 16px; }
-        .message-group { display:flex; gap:12px; padding:4px 0; transition:var(--transition); animation:fadeSlideUp 0.25s ease forwards; }
-        .message-group:hover { background:rgba(255,255,255,0.02); border-radius:var(--radius-sm); }
-        .message-avatar { width:34px; height:34px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600; color:#fff; margin-top:2px; background:#3d3d42; }
-        .message-body { flex:1; min-width:0; }
-        .message-meta { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
-        .message-username { font-weight:600; font-size:14px; color:var(--text-primary); }
-        .message-timestamp { font-size:11px; color:var(--text-muted); font-weight:400; }
-        .message-content { font-size:14.5px; line-height:1.5; color:var(--text-primary); word-wrap:break-word; padding:2px 0; }
-        .file-attachment { margin-top:6px; display:flex; align-items:center; gap:8px; background:var(--bg-tertiary); border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:8px 12px; max-width:350px; }
-        .file-attachment img, .file-attachment video { max-width:260px; max-height:180px; border-radius:var(--radius-sm); }
-        .file-attachment audio { max-width:240px; }
-        .file-attachment .file-icon { font-size:22px; color:var(--text-muted); }
-        .file-attachment .file-info { overflow:hidden; }
-        .file-attachment .file-name { font-size:13px; color:var(--text-secondary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-        .file-attachment .file-size { font-size:11px; color:var(--text-muted); }
-        .file-attachment a { color:var(--accent); text-decoration:none; margin-left:auto; font-size:13px; }
-        .file-attachment a:hover { text-decoration:underline; }
-        .input-area { padding:12px 22px 20px; flex-shrink:0; background:var(--bg-primary); border-top:1px solid var(--border-color); display:flex; align-items:center; gap:8px; }
-        .input-wrapper { flex:1; display:flex; align-items:center; gap:8px; background:var(--bg-input); border-radius:var(--radius); padding:0 14px; border:1px solid var(--border-color); transition:var(--transition); }
-        .input-wrapper:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-dim); }
-        .input-wrapper .input-icon { color:var(--text-muted); font-size:16px; flex-shrink:0; cursor:pointer; }
-        .input-wrapper input { flex:1; background:none; border:none; padding:14px 0; font-size:14px; color:var(--text-primary); font-family:var(--font); outline:none; min-width:0; }
-        .input-wrapper input::placeholder { color:var(--text-muted); font-weight:400; }
-        .input-actions { display:flex; gap:2px; flex-shrink:0; }
-        .input-actions button { background:none; border:none; color:var(--text-muted); font-size:17px; cursor:pointer; padding:6px; border-radius:var(--radius-sm); transition:var(--transition); }
-        .input-actions button:hover { color:var(--text-primary); background:var(--bg-hover); }
-        .send-btn { background:var(--accent); color:#fff !important; padding:6px 14px !important; border-radius:var(--radius-sm) !important; font-size:14px !important; font-weight:600; display:flex; align-items:center; gap:6px; }
-        .send-btn:hover { background:var(--accent-hover) !important; transform:scale(1.02); }
-        .send-btn:active { transform:scale(0.96); }
-        .toast { position:fixed; bottom:80px; left:50%; transform:translateX(-50%); background:var(--bg-tertiary); border:1px solid var(--border-light); padding:10px 22px; border-radius:var(--radius); font-size:13px; color:var(--text-secondary); box-shadow:var(--shadow); z-index:999; opacity:0; transition:opacity 0.3s; pointer-events:none; backdrop-filter:blur(12px); display:flex; align-items:center; gap:10px; }
-        .toast.visible { opacity:1; }
-        .toast i { color:var(--accent); font-size:16px; }
-        .empty-state { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; color:var(--text-muted); text-align:center; gap:12px; }
-        .empty-state i { font-size:48px; opacity:0.3; }
-        .empty-state h3 { font-weight:500; font-size:18px; }
-        .empty-state p { font-size:14px; max-width:300px; line-height:1.5; }
-        @media (max-width:700px) { :root { --sidebar-width:200px; } }
-        @media (max-width:540px) {
-            .sidebar { width:56px; min-width:56px; }
-            .server-name, .server-badge { display:none; }
-            .server-header { padding:10px; justify-content:center; }
-            .server-icon { width:32px; height:32px; font-size:14px; }
-            .channel-item .channel-name, .channel-heading span, .user-item .user-name, .user-heading span, .user-heading .count { display:none; }
-            .channel-item { padding:8px; justify-content:center; }
-            .channel-item .hash { font-size:18px; }
-            .user-item { padding:6px; justify-content:center; }
-            .user-avatar { width:28px; height:28px; }
-            .message-avatar { width:28px; height:28px; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--scrollbar-track);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--scrollbar-thumb);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #2d2d30;
+        }
+
+        /* === APP SHELL === */
+        .app-container {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+            position: relative;
+        }
+
+        /* === LEFT SIDEBAR - Room List === */
+        .room-sidebar {
+            width: 64px;
+            min-width: 64px;
+            background: var(--bg-tertiary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px 8px;
+            gap: 6px;
+            border-right: 1px solid #252628;
+            z-index: 10;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+        .room-sidebar .divider {
+            width: 32px;
+            height: 2px;
+            background: var(--border);
+            border-radius: 1px;
+            margin: 2px 0;
+            flex-shrink: 0;
+        }
+        .room-icon {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            background: var(--bg-input);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            position: relative;
+            flex-shrink: 0;
+            font-weight: 700;
+            font-size: 17px;
+            color: var(--text-primary);
+            letter-spacing: -0.5px;
+            border: 2px solid transparent;
+        }
+        .room-icon:hover {
+            border-radius: 14px;
+            background: var(--brand);
+            color: #fff;
+            transform: scale(1.04);
+            box-shadow: var(--shadow-md);
+        }
+        .room-icon.active {
+            border-radius: 14px;
+            background: var(--brand);
+            color: #fff;
+            border-color: var(--brand-light);
+            box-shadow: 0 0 0 3px rgba(88, 101, 242, 0.3);
+        }
+        .room-icon .unread-badge {
+            position: absolute;
+            top: -3px;
+            right: -3px;
+            width: 18px;
+            height: 18px;
+            background: var(--red);
+            border-radius: 50%;
+            font-size: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: #fff;
+            border: 2px solid var(--bg-tertiary);
+            pointer-events: none;
+        }
+        .room-icon .online-dot {
+            position: absolute;
+            bottom: -1px;
+            right: -1px;
+            width: 12px;
+            height: 12px;
+            background: var(--green);
+            border-radius: 50%;
+            border: 3px solid var(--bg-tertiary);
+            pointer-events: none;
+        }
+        .add-room-btn {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            background: var(--bg-input);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            flex-shrink: 0;
+            color: var(--green);
+            font-size: 26px;
+            font-weight: 300;
+            border: 2px dashed var(--border);
+        }
+        .add-room-btn:hover {
+            border-radius: 14px;
+            background: var(--green);
+            color: #fff;
+            border-color: var(--green);
+            box-shadow: var(--shadow-md);
+            transform: scale(1.04);
+        }
+
+        /* === CHANNEL SIDEBAR === */
+        .channel-sidebar {
+            width: 240px;
+            min-width: 240px;
+            background: var(--bg-secondary);
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #252628;
+            z-index: 9;
+            overflow: hidden;
+        }
+        .room-header {
+            padding: 14px 16px;
+            font-weight: 700;
+            font-size: 15px;
+            border-bottom: 1px solid #252628;
+            cursor: pointer;
+            transition: background var(--transition-fast);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            letter-spacing: -0.3px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .room-header:hover {
+            background: var(--channel-hover);
+        }
+        .room-header .chevron {
+            font-size: 10px;
+            transition: transform var(--transition-normal);
+            color: var(--text-muted);
+        }
+        .channel-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px 0;
+        }
+        .channel-category {
+            padding: 16px 16px 4px;
+            font-size: 11px;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: var(--text-muted);
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+            transition: color var(--transition-fast);
+        }
+        .channel-category:hover {
+            color: var(--text-secondary);
+        }
+        .channel-category .cat-chevron {
+            font-size: 8px;
+            transition: transform var(--transition-normal);
+        }
+        .channel-item {
+            padding: 8px 12px 8px 16px;
+            margin: 1px 8px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            color: var(--text-muted);
+            transition: all var(--transition-fast);
+            position: relative;
+            letter-spacing: -0.2px;
+            font-weight: 450;
+        }
+        .channel-item:hover {
+            background: var(--channel-hover);
+            color: var(--text-primary);
+        }
+        .channel-item.active {
+            background: var(--channel-active);
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+        .channel-item .channel-icon {
+            font-size: 18px;
+            width: 22px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+        .channel-item .unread-count {
+            margin-left: auto;
+            background: var(--text-muted);
+            color: var(--bg-secondary);
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 10px;
+            min-width: 20px;
+            text-align: center;
+        }
+        .channel-item .unread-count.mention {
+            background: var(--red);
+            color: #fff;
+        }
+        .user-panel {
+            padding: 8px;
+            background: #232428;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+            cursor: pointer;
+            transition: background var(--transition-fast);
+            border-top: 1px solid #252628;
+        }
+        .user-panel:hover {
+            background: #2a2b2f;
+        }
+        .user-avatar-sm {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+            flex-shrink: 0;
+            position: relative;
+        }
+        .user-avatar-sm .status-dot {
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--green);
+            border: 2px solid #232428;
+        }
+        .user-info-sm {
+            flex: 1;
+            min-width: 0;
+        }
+        .user-info-sm .username {
+            font-weight: 600;
+            font-size: 13px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .user-info-sm .status-text {
+            font-size: 11px;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .user-panel .settings-icon {
+            font-size: 18px;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 4px;
+            border-radius: var(--radius-sm);
+            transition: all var(--transition-fast);
+        }
+        .user-panel .settings-icon:hover {
+            color: var(--text-primary);
+            background: var(--channel-hover);
+        }
+
+        /* === MAIN CHAT AREA === */
+        .chat-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-primary);
+            min-width: 0;
+            position: relative;
+        }
+        .chat-header {
+            padding: 12px 20px;
+            border-bottom: 1px solid #252628;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+            background: var(--bg-primary);
+            z-index: 5;
+        }
+        .chat-header .channel-hash {
+            font-size: 22px;
+            color: var(--text-muted);
+        }
+        .chat-header .channel-name {
+            font-weight: 700;
+            font-size: 15px;
+            letter-spacing: -0.3px;
+        }
+        .chat-header .channel-desc {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-left: 6px;
+        }
+        .chat-header .header-actions {
+            margin-left: auto;
+            display: flex;
+            gap: 6px;
+        }
+        .icon-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: var(--text-muted);
+            transition: all var(--transition-fast);
+            font-size: 18px;
+            background: transparent;
+            border: none;
+        }
+        .icon-btn:hover {
+            background: var(--channel-hover);
+            color: var(--text-primary);
+        }
+        .search-bar {
+            padding: 6px 12px;
+            background: var(--bg-input);
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            color: var(--text-primary);
+            border: none;
+            outline: none;
+            width: 180px;
+            transition: width var(--transition-normal);
+            font-family: var(--font-sans);
+        }
+        .search-bar:focus {
+            width: 240px;
+        }
+        .search-bar::placeholder {
+            color: var(--text-muted);
+        }
+
+        .messages-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .message-group {
+            padding: 4px 20px;
+            display: flex;
+            gap: 12px;
+            transition: background var(--transition-fast);
+            position: relative;
+        }
+        .message-group:hover {
+            background: #2e3036;
+        }
+        .message-group:hover .msg-actions {
+            opacity: 1;
+        }
+        .msg-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 16px;
+            flex-shrink: 0;
+            cursor: pointer;
+            transition: transform var(--transition-fast);
+            margin-top: 2px;
+        }
+        .msg-avatar:hover {
+            transform: scale(1.1);
+        }
+        .msg-content {
+            flex: 1;
+            min-width: 0;
+        }
+        .msg-header {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .msg-username {
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: color var(--transition-fast);
+        }
+        .msg-username:hover {
+            text-decoration: underline;
+        }
+        .msg-timestamp {
+            font-size: 11px;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+        .msg-text {
+            font-size: 14px;
+            line-height: 1.55;
+            color: #dbdee1;
+            word-break: break-word;
+            white-space: pre-wrap;
+        }
+        .msg-actions {
+            position: absolute;
+            right: 20px;
+            top: -12px;
+            display: flex;
+            gap: 2px;
+            opacity: 0;
+            transition: opacity var(--transition-fast);
+            background: var(--bg-primary);
+            border-radius: var(--radius-sm);
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+            padding: 2px;
+            z-index: 2;
+        }
+        .msg-action-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 14px;
+            color: var(--text-muted);
+            transition: all var(--transition-fast);
+            background: transparent;
+            border: none;
+        }
+        .msg-action-btn:hover {
+            background: var(--channel-hover);
+            color: var(--text-primary);
+        }
+        .msg-reactions {
+            display: flex;
+            gap: 4px;
+            margin-top: 4px;
+            flex-wrap: wrap;
+        }
+        .msg-reaction {
+            padding: 2px 8px;
+            background: #2e3036;
+            border-radius: 8px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            border: 1px solid transparent;
+            display: flex;
+            align-items: center;
+            gap: 3px;
+        }
+        .msg-reaction:hover {
+            border-color: var(--text-muted);
+            background: #383a40;
+        }
+        .msg-reaction.active {
+            border-color: var(--brand);
+            background: rgba(88, 101, 242, 0.2);
+        }
+        .system-msg {
+            text-align: center;
+            padding: 8px;
+            font-size: 12px;
+            color: var(--text-muted);
+            font-style: italic;
+        }
+        .date-divider {
+            text-align: center;
+            padding: 12px;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            position: relative;
+        }
+        .date-divider::before {
+            content: '';
+            position: absolute;
+            left: 20px;
+            right: 20px;
+            top: 50%;
+            height: 1px;
+            background: var(--border);
+        }
+        .date-divider span {
+            background: var(--bg-primary);
+            padding: 0 16px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Typing indicator */
+        .typing-indicator {
+            padding: 6px 20px;
+            font-size: 12px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+            min-height: 22px;
+        }
+        .typing-dots {
+            display: flex;
+            gap: 3px;
+        }
+        .typing-dots span {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            animation: typingBounce 1.4s infinite;
+        }
+        .typing-dots span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+        .typing-dots span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+        @keyframes typingBounce {
+            0%,
+            60%,
+            100% {
+                transform: translateY(0);
+                opacity: 0.4;
+            }
+            30% {
+                transform: translateY(-8px);
+                opacity: 1;
+            }
+        }
+
+        /* Input area */
+        .input-area {
+            padding: 12px 20px 20px;
+            flex-shrink: 0;
+        }
+        .input-wrapper {
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+            background: var(--bg-input);
+            border-radius: var(--radius-md);
+            padding: 10px 14px;
+            border: 1px solid transparent;
+            transition: border-color var(--transition-fast);
+            position: relative;
+        }
+        .input-wrapper:focus-within {
+            border-color: var(--brand);
+            box-shadow: 0 0 0 2px rgba(88, 101, 242, 0.15);
+        }
+        .input-wrapper textarea {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            font-size: 14px;
+            resize: none;
+            max-height: 150px;
+            min-height: 24px;
+            line-height: 1.5;
+            padding: 0;
+        }
+        .input-wrapper textarea::placeholder {
+            color: var(--text-muted);
+        }
+        .attach-btn,
+        .emoji-btn,
+        .send-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 20px;
+            transition: all var(--transition-fast);
+            flex-shrink: 0;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+        }
+        .attach-btn:hover,
+        .emoji-btn:hover {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .send-btn {
+            background: var(--brand);
+            color: #fff;
+            font-size: 16px;
+            opacity: 0.5;
+            pointer-events: none;
+            transition: all var(--transition-fast);
+        }
+        .send-btn.active {
+            opacity: 1;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+        .send-btn.active:hover {
+            background: var(--brand-hover);
+            transform: scale(1.05);
+            box-shadow: var(--shadow-sm);
+        }
+        .send-btn:active {
+            transform: scale(0.94);
+        }
+
+        /* === RIGHT SIDEBAR - Members === */
+        .members-sidebar {
+            width: 240px;
+            min-width: 240px;
+            background: var(--bg-secondary);
+            border-left: 1px solid #252628;
+            display: flex;
+            flex-direction: column;
+            z-index: 8;
+            overflow: hidden;
+        }
+        .members-header {
+            padding: 14px 16px;
+            font-weight: 700;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            border-bottom: 1px solid #252628;
+            flex-shrink: 0;
+        }
+        .members-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px 0;
+        }
+        .member-item {
+            padding: 7px 12px;
+            margin: 1px 6px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: background var(--transition-fast);
+            font-size: 14px;
+        }
+        .member-item:hover {
+            background: var(--user-hover);
+        }
+        .member-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 13px;
+            flex-shrink: 0;
+            position: relative;
+        }
+        .member-avatar .online-indicator {
+            position: absolute;
+            bottom: -1px;
+            right: -1px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--green);
+            border: 2px solid var(--bg-secondary);
+        }
+        .member-avatar .offline-indicator {
+            background: var(--text-muted);
+        }
+        .member-name {
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            letter-spacing: -0.2px;
+        }
+        .member-role {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+        .role-badge {
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 600;
+            letter-spacing: 0.3px;
+            margin-left: 2px;
+        }
+        .role-admin {
+            background: rgba(218, 55, 60, 0.2);
+            color: #da373c;
+        }
+        .role-mod {
+            background: rgba(240, 178, 50, 0.2);
+            color: #f0b232;
+        }
+        .role-member {
+            background: rgba(88, 101, 242, 0.15);
+            color: #7983f5;
+        }
+
+        /* === EMOJI PICKER === */
+        .emoji-picker {
+            position: absolute;
+            bottom: 70px;
+            left: 20px;
+            background: var(--bg-secondary);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--border);
+            padding: 12px;
+            z-index: 100;
+            display: none;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 3px;
+            max-width: 360px;
+            animation: fadeInUp 0.2s ease;
+        }
+        .emoji-picker.show {
+            display: grid;
+        }
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .emoji-item {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border-radius: var(--radius-sm);
+            font-size: 20px;
+            transition: all var(--transition-fast);
+        }
+        .emoji-item:hover {
+            background: var(--channel-hover);
+            transform: scale(1.3);
+            z-index: 2;
+        }
+
+        /* === MODALS === */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 200;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            animation: fadeIn 0.2s ease;
+        }
+        .modal-overlay.show {
+            display: flex;
+        }
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+        .modal {
+            background: var(--bg-primary);
+            border-radius: var(--radius-lg);
+            padding: 28px;
+            width: 90%;
+            max-width: 440px;
+            box-shadow: var(--shadow-lg);
+            animation: modalPop 0.25s ease;
+            border: 1px solid var(--border);
+        }
+        @keyframes modalPop {
+            from {
+                transform: scale(0.9);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+        .modal h2 {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            letter-spacing: -0.5px;
+        }
+        .modal p {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 18px;
+            line-height: 1.5;
+        }
+        .modal label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+        }
+        .modal input {
+            width: 100%;
+            padding: 11px 14px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            color: var(--text-primary);
+            font-size: 15px;
+            font-family: var(--font-sans);
+            outline: none;
+            transition: border-color var(--transition-fast);
+            margin-bottom: 14px;
+        }
+        .modal input:focus {
+            border-color: var(--brand);
+            box-shadow: 0 0 0 2px rgba(88, 101, 242, 0.15);
+        }
+        .modal .btn-row {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 4px;
+        }
+        .btn {
+            padding: 10px 20px;
+            border-radius: var(--radius-sm);
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            border: none;
+            font-family: var(--font-sans);
+            letter-spacing: -0.2px;
+        }
+        .btn-primary {
+            background: var(--brand);
+            color: #fff;
+        }
+        .btn-primary:hover {
+            background: var(--brand-hover);
+            box-shadow: var(--shadow-sm);
+        }
+        .btn-secondary {
+            background: transparent;
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+        .btn-secondary:hover {
+            background: var(--channel-hover);
+        }
+        .btn-danger {
+            background: var(--red);
+            color: #fff;
+        }
+        .btn-danger:hover {
+            background: #c03537;
+        }
+        .btn:active {
+            transform: scale(0.96);
+        }
+
+        /* === TOAST === */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 300;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .toast {
+            padding: 12px 18px;
+            background: #1e1f22;
+            border-radius: var(--radius-sm);
+            color: var(--text-primary);
+            font-size: 13px;
+            font-weight: 500;
+            box-shadow: var(--shadow-lg);
+            animation: slideInRight 0.3s ease;
+            border-left: 3px solid var(--brand);
+            max-width: 360px;
+        }
+        @keyframes slideInRight {
+            from {
+                transform: translateX(120%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        /* === RESPONSIVE === */
+        @media (max-width: 900px) {
+            .members-sidebar {
+                display: none;
+            }
+            .channel-sidebar {
+                width: 200px;
+                min-width: 200px;
+            }
+        }
+        @media (max-width: 650px) {
+            .channel-sidebar {
+                display: none;
+            }
+            .room-sidebar {
+                width: 50px;
+                min-width: 50px;
+            }
+            .room-icon {
+                width: 38px;
+                height: 38px;
+                font-size: 14px;
+            }
+            .add-room-btn {
+                width: 38px;
+                height: 38px;
+                font-size: 22px;
+            }
+            .search-bar {
+                width: 100px;
+            }
+            .search-bar:focus {
+                width: 140px;
+            }
+        }
+
+        /* === MENTION HIGHLIGHT === */
+        .mention-highlight {
+            background: rgba(250, 166, 26, 0.12);
+            border-left: 2px solid #faa61a;
+            padding-left: 18px !important;
+        }
+
+        /* === EMPTY STATE === */
+        .empty-state {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            color: var(--text-muted);
+            text-align: center;
+            padding: 40px;
+        }
+        .empty-state .big-icon {
+            font-size: 60px;
+            opacity: 0.5;
+        }
+        .empty-state h3 {
+            font-weight: 700;
+            font-size: 18px;
+            color: var(--text-secondary);
+        }
+        .empty-state p {
+            font-size: 13px;
+            max-width: 300px;
+            line-height: 1.5;
         }
     </style>
 </head>
 <body>
-    <div class="app">
-        <aside class="sidebar">
-            <div class="server-header">
-                <div class="server-icon">G</div>
-                <span class="server-name">Gray Chat</span>
-                <span class="server-badge" id="connectionBadge">● Connecting</span>
+
+    <div class="app-container">
+        <!-- ROOM SIDEBAR -->
+        <nav class="room-sidebar" id="roomSidebar">
+            <div class="room-icon active" data-room="lobby" id="defaultRoomIcon" title="Lobby">
+                🏠
             </div>
-            <div class="channel-section">
-                <div class="channel-heading"><span>Room</span></div>
-                <div class="channel-item active"><span class="hash">#</span><span class="channel-name" id="roomDisplay">general</span></div>
+            <div class="divider"></div>
+            <button class="add-room-btn" id="addRoomBtn" title="Create or Join Room">+</button>
+        </nav>
+
+        <!-- CHANNEL SIDEBAR -->
+        <aside class="channel-sidebar" id="channelSidebar">
+            <div class="room-header" id="roomHeader">
+                <span>🏠 Lobby</span>
+                <span class="chevron">▾</span>
             </div>
-            <div class="user-section">
-                <div class="user-heading"><span>Users</span><span class="count" id="userCount">0</span></div>
-                <div id="userList"></div>
+            <div class="channel-list" id="channelList">
+                <!-- Dynamically filled -->
+            </div>
+            <div class="user-panel" id="userPanel">
+                <div class="user-avatar-sm" id="currentUserAvatar" style="background:#5865f2;color:#fff;">
+                    <span id="currentUserInitial">U</span>
+                    <div class="status-dot"></div>
+                </div>
+                <div class="user-info-sm">
+                    <div class="username" id="currentUsername">User</div>
+                    <div class="status-text">Online</div>
+                </div>
+                <span class="settings-icon" id="settingsBtn" title="Change Username">⚙️</span>
             </div>
         </aside>
-        <main class="main">
+
+        <!-- MAIN CHAT -->
+        <main class="chat-area" id="chatArea">
             <div class="chat-header">
-                <div class="room-info">
-                    <span class="room-id" id="roomIdDisplay">room-xxxx</span>
-                    <span class="room-id" id="peerIdDisplay" style="background:var(--bg-hover);font-size:11px;color:var(--text-muted);">you: ...</span>
-                </div>
-                <div class="join-input">
-                    <input type="text" id="joinRoomInput" placeholder="Join room" />
-                    <button id="joinRoomBtn">Join</button>
-                </div>
+                <span class="channel-hash">#</span>
+                <span class="channel-name" id="currentChannelName">general</span>
+                <span class="channel-desc" id="currentChannelDesc"></span>
                 <div class="header-actions">
-                    <button id="copyRoomBtn"><i class="fas fa-copy"></i></button>
-                    <button id="newRoomBtn"><i class="fas fa-plus"></i></button>
+                    <input type="text" class="search-bar" id="searchBar" placeholder="Search messages...">
+                    <button class="icon-btn" title="Toggle Member List" id="toggleMembersBtn">👥</button>
+                    <button class="icon-btn" title="Room Info" id="roomInfoBtn">ℹ️</button>
                 </div>
             </div>
-            <div class="messages" id="messages">
-                <div class="empty-state"><i class="fas fa-wifi"></i><h3>Waiting for connection...</h3><p>Share the room ID with others to start chatting.</p></div>
+            <div class="messages-container" id="messagesContainer">
+                <div class="empty-state" id="emptyState">
+                    <span class="big-icon">💬</span>
+                    <h3>Welcome to #general</h3>
+                    <p>Start chatting! Open another browser tab to test multi-user chat with different usernames.</p>
+                </div>
+            </div>
+            <div class="typing-indicator" id="typingIndicator" style="display:none;">
+                <span id="typingText"></span>
+                <div class="typing-dots"><span></span><span></span><span></span></div>
             </div>
             <div class="input-area">
-                <button class="input-icon" id="attachBtn" title="Attach files"><i class="fas fa-paperclip"></i></button>
                 <div class="input-wrapper">
-                    <input type="text" id="messageInput" placeholder="Type a message..." autocomplete="off" />
-                    <div class="input-actions">
-                        <button id="emojiBtn"><i class="far fa-smile"></i></button>
-                        <button class="send-btn" id="sendBtn"><i class="fas fa-arrow-up"></i><span>Send</span></button>
-                    </div>
+                    <button class="attach-btn" title="Attach (demo)">📎</button>
+                    <textarea id="messageInput" rows="1" placeholder="Message #general" maxlength="2000"></textarea>
+                    <button class="emoji-btn" id="emojiBtn" title="Emoji">😊</button>
+                    <button class="send-btn" id="sendBtn" title="Send">➤</button>
                 </div>
-                <input type="file" id="fileInput" style="display:none" multiple />
+                <div class="emoji-picker" id="emojiPicker"></div>
             </div>
         </main>
+
+        <!-- MEMBERS SIDEBAR -->
+        <aside class="members-sidebar" id="membersSidebar">
+            <div class="members-header" id="membersHeader">ONLINE — 0</div>
+            <div class="members-list" id="membersList"></div>
+        </aside>
     </div>
-    <div class="toast" id="toast"><i class="fas fa-info-circle"></i><span id="toastMessage"></span></div>
+
+    <!-- MODAL OVERLAY -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal" id="modalContent"></div>
+    </div>
+
+    <!-- TOAST CONTAINER -->
+    <div class="toast-container" id="toastContainer"></div>
 
     <script>
         (function() {
-            const messagesEl = document.getElementById('messages');
-            const userListEl = document.getElementById('userList');
-            const userCountEl = document.getElementById('userCount');
-            const roomIdDisplay = document.getElementById('roomIdDisplay');
-            const peerIdDisplay = document.getElementById('peerIdDisplay');
-            const messageInput = document.getElementById('messageInput');
-            const sendBtn = document.getElementById('sendBtn');
-            const attachBtn = document.getElementById('attachBtn');
-            const fileInput = document.getElementById('fileInput');
-            const toast = document.getElementById('toast');
-            const toastMessage = document.getElementById('toastMessage');
-            const copyRoomBtn = document.getElementById('copyRoomBtn');
-            const newRoomBtn = document.getElementById('newRoomBtn');
-            const joinRoomInput = document.getElementById('joinRoomInput');
-            const joinRoomBtn = document.getElementById('joinRoomBtn');
-            const connectionBadge = document.getElementById('connectionBadge');
+            // ==================== STATE ====================
+            const BROADCAST_PREFIX = 'discord-clone-room-';
+            const PRESENCE_PREFIX = 'discord-presence-';
 
-            let currentUser = null;
-            let roomId = '';
-            let peer = null;
-            let connections = {};
-            let allUsers = [];
-            let messages = [];
-            let isHub = false;
+            let currentUsername = localStorage.getItem('chat_username') || '';
+            let currentRoomId = localStorage.getItem('chat_current_room') || 'lobby';
+            let currentChannelId = localStorage.getItem('chat_current_channel_' + currentRoomId) || 'general';
+            let rooms = JSON.parse(localStorage.getItem('chat_rooms') || '["lobby"]');
+            let broadcastChannel = null;
+            let presenceChannel = null;
+            let typingTimer = null;
+            let onlineUsers = {}; // { roomId: { username: { lastSeen, avatarColor } } }
+            let messageCache = {}; // { roomId: { channelId: [messages] } }
+            let unreadCounts = {}; // { roomId: { channelId: count } }
+            let userAvatarColors = {}; // { username: color }
 
-            const colors = ['#5865f2','#57f287','#fee75c','#eb459e','#f0b232','#ed4245','#23a55a','#4752c4','#a679d9','#3b82f6','#f472b6','#34d399','#fb923c','#a78bfa','#22d3ee'];
-            const emojis = ['😊','😂','❤️','🔥','👍','🎉','🤔','👀','✨','💪','🙌','👋','🤝','💯','🎯','🌟','⭐','🌈','☀️','❄️'];
+            // Default channels per room
+            const defaultChannels = [
+                { id: 'general', name: 'general', icon: '#', desc: 'General discussion' },
+                { id: 'random', name: 'random', icon: '#', desc: 'Off-topic & random stuff' },
+                { id: 'announcements', name: 'announcements', icon: '📢', desc: 'Important announcements' },
+                { id: 'voice-chat', name: 'Voice Chat', icon: '🔊', desc: 'Voice channel (simulated)' },
+            ];
 
-            function randomItem(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
-            function randomColor() { return randomItem(colors); }
-            function generateUserName() {
-                const adj = ['Gray','Slate','Mist','Fog','Ash','Steel','Iron','Cloud','Shadow','Dusk'];
-                const noun = ['Cat','Fox','Wolf','Owl','Hawk','Lynx','Bear','Puma','Eagle','Shark'];
-                return randomItem(adj) + randomItem(noun) + (Math.floor(Math.random()*900)+100);
+            // ==================== DOM REFS ====================
+            const $roomSidebar = document.getElementById('roomSidebar');
+            const $channelList = document.getElementById('channelList');
+            const $messagesContainer = document.getElementById('messagesContainer');
+            const $messageInput = document.getElementById('messageInput');
+            const $sendBtn = document.getElementById('sendBtn');
+            const $emojiBtn = document.getElementById('emojiBtn');
+            const $emojiPicker = document.getElementById('emojiPicker');
+            const $typingIndicator = document.getElementById('typingIndicator');
+            const $typingText = document.getElementById('typingText');
+            const $currentChannelName = document.getElementById('currentChannelName');
+            const $currentChannelDesc = document.getElementById('currentChannelDesc');
+            const $currentUsername = document.getElementById('currentUsername');
+            const $currentUserInitial = document.getElementById('currentUserInitial');
+            const $currentUserAvatar = document.getElementById('currentUserAvatar');
+            const $membersList = document.getElementById('membersList');
+            const $membersHeader = document.getElementById('membersHeader');
+            const $membersSidebar = document.getElementById('membersSidebar');
+            const $roomHeader = document.getElementById('roomHeader');
+            const $modalOverlay = document.getElementById('modalOverlay');
+            const $modalContent = document.getElementById('modalContent');
+            const $toastContainer = document.getElementById('toastContainer');
+            const $searchBar = document.getElementById('searchBar');
+            const $emptyState = document.getElementById('emptyState');
+            const $addRoomBtn = document.getElementById('addRoomBtn');
+            const $settingsBtn = document.getElementById('settingsBtn');
+            const $toggleMembersBtn = document.getElementById('toggleMembersBtn');
+            const $roomInfoBtn = document.getElementById('roomInfoBtn');
+            const $attachBtn = document.querySelector('.attach-btn');
+
+            // ==================== UTILS ====================
+            function getAvatarColor(username) {
+                if (userAvatarColors[username]) return userAvatarColors[username];
+                const colors = [
+                    '#5865f2', '#eb459e', '#f26522', '#f0b232', '#23a55a',
+                    '#7983f5', '#9b59b6', '#e74c3c', '#1abc9c', '#3498db',
+                    '#e67e22', '#2ecc71', '#e91e63', '#00bcd4', '#ff5722'
+                ];
+                let hash = 0;
+                for (let i = 0; i < username.length; i++) hash = username.charCodeAt(i) + ((hash << 5) - hash);
+                const color = colors[Math.abs(hash) % colors.length];
+                userAvatarColors[username] = color;
+                return color;
             }
-            function getInitialUser() {
-                const stored = localStorage.getItem('graychat_user');
-                if (stored) { try { const p = JSON.parse(stored); if (p && p.name) return p; } catch(e) {} }
-                const user = {
-                    id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2,6),
-                    name: generateUserName(),
-                    color: randomColor(),
-                };
-                localStorage.setItem('graychat_user', JSON.stringify(user));
-                return user;
+
+            function getInitial(username) {
+                return (username || 'U').charAt(0).toUpperCase();
             }
-            function formatTime(ts) { return new Date(ts).toLocaleTimeString('en-US', { hour:'2-digit', minute:'2-digit' }); }
-            function formatDate(ts) {
-                const d = new Date(ts);
+
+            function timeAgo(date) {
+                const now = new Date();
+                const d = new Date(date);
+                const diff = now - d;
+                if (diff < 60000) return 'Just now';
+                if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
+                if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
+                if (diff < 604800000) return Math.floor(diff / 86400000) + 'd ago';
+                return d.toLocaleDateString();
+            }
+
+            function formatTime(date) {
+                const d = new Date(date);
+                return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            }
+
+            function formatDate(date) {
+                const d = new Date(date);
                 const today = new Date();
                 const yesterday = new Date(today);
-                yesterday.setDate(yesterday.getDate()-1);
+                yesterday.setDate(yesterday.getDate() - 1);
                 if (d.toDateString() === today.toDateString()) return 'Today';
                 if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
-                return d.toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
+                return d.toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' });
             }
-            function escapeHtml(text) {
+
+            function generateId() {
+                return 'msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            }
+
+            function sanitize(str) {
                 const div = document.createElement('div');
-                div.textContent = text;
+                div.textContent = str;
                 return div.innerHTML;
             }
 
-            let toastTimeout;
-            function showToast(msg, icon = 'fa-info-circle') {
-                toastMessage.textContent = msg;
-                toast.querySelector('i').className = 'fas ' + icon;
-                toast.classList.add('visible');
-                clearTimeout(toastTimeout);
-                toastTimeout = setTimeout(() => toast.classList.remove('visible'), 3000);
+            function linkify(text) {
+                // Basic URL detection
+                const urlRegex = /(https?:\/\/[^\s<]+)/g;
+                return text.replace(urlRegex,
+                    '<a href="$1" target="_blank" rel="noopener" style="color:var(--text-link);text-decoration:none;">$1</a>'
+                    );
             }
 
-            function renderMessages() {
-                if (messages.length === 0) {
-                    messagesEl.innerHTML = `<div class="empty-state"><i class="fas fa-comment-dots"></i><h3>#${roomId||'room'}</h3><p>Be the first to say something!</p></div>`;
-                    return;
+            function showToast(message, duration = 3000) {
+                const toast = document.createElement('div');
+                toast.className = 'toast';
+                toast.textContent = message;
+                $toastContainer.appendChild(toast);
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transform = 'translateX(120%)';
+                    toast.style.transition = 'all 0.3s ease';
+                    setTimeout(() => toast.remove(), 300);
+                }, duration);
+            }
+
+            // ==================== MODAL ====================
+            function showModal(title, bodyHTML, buttons) {
+                let html = `<h2>${title}</h2>${bodyHTML}<div class="btn-row">`;
+                buttons.forEach((btn, i) => {
+                    html +=
+                        `<button class="btn ${btn.cls || 'btn-secondary'}" data-modal-action="${i}">${btn.text}</button>`;
+                });
+                html += '</div>';
+                $modalContent.innerHTML = html;
+                $modalOverlay.classList.add('show');
+
+                // Bind buttons
+                const btnEls = $modalContent.querySelectorAll('[data-modal-action]');
+                btnEls.forEach(el => {
+                    el.addEventListener('click', () => {
+                        const idx = parseInt(el.dataset.modalAction);
+                        if (buttons[idx].callback) buttons[idx].callback();
+                        closeModal();
+                    });
+                });
+            }
+
+            function closeModal() {
+                $modalOverlay.classList.remove('show');
+            }
+
+            $modalOverlay.addEventListener('click', (e) => {
+                if (e.target === $modalOverlay) closeModal();
+            });
+
+            // ==================== PERSISTENCE ====================
+            function getMessages(roomId, channelId) {
+                const key = `chat_msgs_${roomId}_${channelId}`;
+                if (!messageCache[roomId]) messageCache[roomId] = {};
+                if (!messageCache[roomId][channelId]) {
+                    messageCache[roomId][channelId] = JSON.parse(localStorage.getItem(key) || '[]');
                 }
-                let html = '';
-                let lastDate = '';
-                messages.forEach((m, idx) => {
-                    const dateStr = formatDate(m.timestamp);
-                    if (dateStr !== lastDate) { html += `<div class="message-date-divider">${dateStr}</div>`; lastDate = dateStr; }
-                    const prev = idx > 0 ? messages[idx-1] : null;
-                    const sameUser = prev && prev.userId === m.userId && (m.timestamp - prev.timestamp < 300000);
-                    const user = allUsers.find(u => u.id === m.userId) || { name: m.userName || 'Unknown', color: '#3d3d42' };
-                    const isYou = m.userId === currentUser.id;
+                return messageCache[roomId][channelId];
+            }
 
-                    let content = escapeHtml(m.content || '');
-                    if (m.file) {
-                        content += renderFileAttachment(m.file);
+            function saveMessages(roomId, channelId, msgs) {
+                const key = `chat_msgs_${roomId}_${channelId}`;
+                if (!messageCache[roomId]) messageCache[roomId] = {};
+                messageCache[roomId][channelId] = msgs;
+                // Keep only last 500 messages
+                if (msgs.length > 500) msgs = msgs.slice(-500);
+                localStorage.setItem(key, JSON.stringify(msgs));
+            }
+
+            function addMessage(roomId, channelId, msg) {
+                const msgs = getMessages(roomId, channelId);
+                msgs.push(msg);
+                saveMessages(roomId, channelId, msgs);
+                return msgs;
+            }
+
+            function getUnreadCounts(roomId) {
+                if (!unreadCounts[roomId]) {
+                    unreadCounts[roomId] = JSON.parse(localStorage.getItem('chat_unread_' + roomId) || '{}');
+                }
+                return unreadCounts[roomId];
+            }
+
+            function saveUnreadCounts(roomId, counts) {
+                unreadCounts[roomId] = counts;
+                localStorage.setItem('chat_unread_' + roomId, JSON.stringify(counts));
+            }
+
+            function incrementUnread(roomId, channelId) {
+                const counts = getUnreadCounts(roomId);
+                counts[channelId] = (counts[channelId] || 0) + 1;
+                saveUnreadCounts(roomId, counts);
+                updateRoomBadges();
+                updateChannelList();
+            }
+
+            function clearUnread(roomId, channelId) {
+                const counts = getUnreadCounts(roomId);
+                counts[channelId] = 0;
+                saveUnreadCounts(roomId, counts);
+                updateRoomBadges();
+                updateChannelList();
+            }
+
+            // ==================== BROADCAST CHANNEL ====================
+            function setupBroadcastChannel(roomId) {
+                // Close old channels
+                if (broadcastChannel) broadcastChannel.close();
+                if (presenceChannel) presenceChannel.close();
+
+                const bcName = BROADCAST_PREFIX + roomId;
+                broadcastChannel = new BroadcastChannel(bcName);
+                presenceChannel = new BroadcastChannel(PRESENCE_PREFIX + roomId);
+
+                broadcastChannel.onmessage = (event) => {
+                    handleIncomingMessage(event.data);
+                };
+
+                presenceChannel.onmessage = (event) => {
+                    handlePresence(event.data);
+                };
+
+                // Announce presence
+                announcePresence();
+                // Request message sync
+                broadcastChannel.postMessage({
+                    type: 'request_sync',
+                    from: currentUsername,
+                    timestamp: Date.now()
+                });
+            }
+
+            function handleIncomingMessage(data) {
+                if (data.from === currentUsername && data.type !== 'sync_response') return; // Ignore own messages (except sync)
+
+                const roomId = data.roomId || currentRoomId;
+                const channelId = data.channelId || 'general';
+
+                switch (data.type) {
+                    case 'message':
+                        const msgs = getMessages(roomId, channelId);
+                        const exists = msgs.some(m => m.id === data.id);
+                        if (!exists) {
+                            const msg = {
+                                id: data.id,
+                                username: data.from,
+                                text: data.text,
+                                timestamp: data.timestamp,
+                                avatarColor: data.avatarColor,
+                                reactions: data.reactions || {},
+                            };
+                            addMessage(roomId, channelId, msg);
+                            if (roomId === currentRoomId && channelId === currentChannelId) {
+                                appendMessageToUI(msg, true);
+                                clearUnread(roomId, channelId);
+                            } else if (roomId === currentRoomId && channelId !== currentChannelId) {
+                                incrementUnread(roomId, channelId);
+                            } else {
+                                incrementUnread(roomId, channelId);
+                            }
+                            updateOnlineUsers(roomId);
+                            updateMembersList();
+                            if (roomId === currentRoomId && channelId === currentChannelId) {
+                                scrollToBottom();
+                            }
+                            if (document.hidden && roomId === currentRoomId) {
+                                // Tab not focused - could trigger notification sound
+                            }
+                        }
+                        break;
+                    case 'typing':
+                        if (roomId === currentRoomId && channelId === currentChannelId && data.from !==
+                            currentUsername) {
+                            showTypingIndicator(data.from, true);
+                        }
+                        break;
+                    case 'stop_typing':
+                        if (roomId === currentRoomId && channelId === currentChannelId && data.from !==
+                            currentUsername) {
+                            showTypingIndicator(data.from, false);
+                        }
+                        break;
+                    case 'reaction':
+                        if (roomId === currentRoomId && channelId === currentChannelId) {
+                            updateReactionInUI(data.messageId, data.emoji, data.from, data.action);
+                        }
+                        // Also update in cache
+                        const msgs2 = getMessages(roomId, channelId);
+                        const msgIdx = msgs2.findIndex(m => m.id === data.messageId);
+                        if (msgIdx >= 0) {
+                            if (!msgs2[msgIdx].reactions) msgs2[msgIdx].reactions = {};
+                            if (!msgs2[msgIdx].reactions[data.emoji]) msgs2[msgIdx].reactions[data.emoji] = [];
+                            if (data.action === 'add') {
+                                if (!msgs2[msgIdx].reactions[data.emoji].includes(data.from)) {
+                                    msgs2[msgIdx].reactions[data.emoji].push(data.from);
+                                }
+                            } else {
+                                msgs2[msgIdx].reactions[data.emoji] = msgs2[msgIdx].reactions[data.emoji].filter(u =>
+                                    u !== data.from);
+                                if (msgs2[msgIdx].reactions[data.emoji].length === 0) {
+                                    delete msgs2[msgIdx].reactions[data.emoji];
+                                }
+                            }
+                            saveMessages(roomId, channelId, msgs2);
+                        }
+                        break;
+                    case 'request_sync':
+                        // Send all recent messages back
+                        if (data.from !== currentUsername) {
+                            const allMsgs = getMessages(roomId, channelId);
+                            broadcastChannel.postMessage({
+                                type: 'sync_response',
+                                from: currentUsername,
+                                to: data.from,
+                                roomId: roomId,
+                                channelId: channelId,
+                                messages: allMsgs.slice(-50),
+                                timestamp: Date.now()
+                            });
+                            announcePresence();
+                        }
+                        break;
+                    case 'sync_response':
+                        if (data.to === currentUsername) {
+                            const existingMsgs = getMessages(roomId, channelId);
+                            const existingIds = new Set(existingMsgs.map(m => m.id));
+                            let newCount = 0;
+                            (data.messages || []).forEach(m => {
+                                if (!existingIds.has(m.id)) {
+                                    existingMsgs.push(m);
+                                    existingIds.add(m.id);
+                                    newCount++;
+                                }
+                            });
+                            if (newCount > 0) {
+                                saveMessages(roomId, channelId, existingMsgs);
+                                if (roomId === currentRoomId && channelId === currentChannelId) {
+                                    renderAllMessages();
+                                    scrollToBottom();
+                                }
+                            }
+                        }
+                        break;
+                    case 'presence_announce':
+                        if (data.from !== currentUsername) {
+                            updateOnlineUser(data.from, data.avatarColor, roomId);
+                        }
+                        break;
+                    case 'presence_offline':
+                        if (data.from !== currentUsername) {
+                            removeOnlineUser(data.from, roomId);
+                        }
+                        break;
+                }
+            }
+
+            function handlePresence(data) {
+                const roomId = data.roomId || currentRoomId;
+                if (data.type === 'presence_announce' && data.from !== currentUsername) {
+                    updateOnlineUser(data.from, data.avatarColor, roomId);
+                } else if (data.type === 'presence_offline' && data.from !== currentUsername) {
+                    removeOnlineUser(data.from, roomId);
+                }
+            }
+
+            function announcePresence() {
+                const payload = {
+                    type: 'presence_announce',
+                    from: currentUsername,
+                    avatarColor: getAvatarColor(currentUsername),
+                    roomId: currentRoomId,
+                    timestamp: Date.now()
+                };
+                if (broadcastChannel) broadcastChannel.postMessage(payload);
+                if (presenceChannel) presenceChannel.postMessage(payload);
+                updateOnlineUser(currentUsername, getAvatarColor(currentUsername), currentRoomId);
+            }
+
+            function announceOffline() {
+                const payload = {
+                    type: 'presence_offline',
+                    from: currentUsername,
+                    roomId: currentRoomId,
+                    timestamp: Date.now()
+                };
+                if (broadcastChannel) broadcastChannel.postMessage(payload);
+                if (presenceChannel) presenceChannel.postMessage(payload);
+            }
+
+            function updateOnlineUser(username, avatarColor, roomId) {
+                if (!onlineUsers[roomId]) onlineUsers[roomId] = {};
+                onlineUsers[roomId][username] = {
+                    lastSeen: Date.now(),
+                    avatarColor: avatarColor || getAvatarColor(username),
+                };
+                if (roomId === currentRoomId) updateMembersList();
+                updateRoomBadges();
+            }
+
+            function removeOnlineUser(username, roomId) {
+                if (onlineUsers[roomId]) {
+                    delete onlineUsers[roomId][username];
+                    if (roomId === currentRoomId) updateMembersList();
+                    updateRoomBadges();
+                }
+            }
+
+            function updateOnlineUsers(roomId) {
+                // Also update based on recent messages
+                if (!onlineUsers[roomId]) onlineUsers[roomId] = {};
+                // Clean up stale users (inactive > 45 seconds)
+                const now = Date.now();
+                let changed = false;
+                Object.keys(onlineUsers[roomId] || {}).forEach(u => {
+                    if (now - onlineUsers[roomId][u].lastSeen > 45000 && u !== currentUsername) {
+                        delete onlineUsers[roomId][u];
+                        changed = true;
                     }
+                });
+                if (changed && roomId === currentRoomId) updateMembersList();
+            }
 
-                    if (sameUser) {
-                        html += `<div class="message-group" style="padding-left:46px;"><div class="message-body"><div class="message-content">${content}</div></div></div>`;
+            function getOnlineUsersForRoom(roomId) {
+                updateOnlineUsers(roomId);
+                return Object.keys(onlineUsers[roomId] || {});
+            }
+
+            // ==================== UI RENDERING ====================
+            function updateRoomSidebar() {
+                // Clear existing room icons (except default if still there)
+                const existingIcons = $roomSidebar.querySelectorAll('.room-icon:not(#defaultRoomIcon)');
+                existingIcons.forEach(el => el.remove());
+
+                // Ensure default room icon exists
+                let defaultIcon = document.getElementById('defaultRoomIcon');
+                if (!defaultIcon) {
+                    defaultIcon = document.createElement('div');
+                    defaultIcon.className = 'room-icon';
+                    defaultIcon.id = 'defaultRoomIcon';
+                    defaultIcon.dataset.room = 'lobby';
+                    defaultIcon.title = 'Lobby';
+                    defaultIcon.textContent = '🏠';
+                    // Insert before divider
+                    const divider = $roomSidebar.querySelector('.divider');
+                    if (divider) {
+                        $roomSidebar.insertBefore(defaultIcon, divider);
                     } else {
-                        html += `<div class="message-group"><div class="message-avatar" style="background:${user.color}">${user.name.charAt(0)}</div><div class="message-body"><div class="message-meta"><span class="message-username" style="color:${user.color}">${isYou?'You':escapeHtml(user.name)}</span><span class="message-timestamp">${formatTime(m.timestamp)}</span></div><div class="message-content">${content}</div></div></div>`;
+                        $roomSidebar.insertBefore(defaultIcon, $addRoomBtn);
                     }
-                });
-                messagesEl.innerHTML = html;
-                messagesEl.scrollTop = messagesEl.scrollHeight;
-            }
-
-            function renderFileAttachment(file) {
-                if (!file) return '';
-                const url = file.dataUrl || file.url;
-                if (!url) return `<div class="file-attachment"><div class="file-icon"><i class="fas fa-file"></i></div><div class="file-info"><div class="file-name">${escapeHtml(file.name)}</div><div class="file-size">${(file.size/1024).toFixed(1)} KB</div></div></div>`;
-                if (file.type.startsWith('image/')) return `<div class="file-attachment"><img src="${url}" alt="${escapeHtml(file.name)}"/></div>`;
-                if (file.type.startsWith('audio/')) return `<div class="file-attachment"><audio controls src="${url}"></audio></div>`;
-                if (file.type.startsWith('video/')) return `<div class="file-attachment"><video controls src="${url}" width="260"></video></div>`;
-                return `<div class="file-attachment"><div class="file-icon"><i class="fas fa-file"></i></div><div class="file-info"><div class="file-name">${escapeHtml(file.name)}</div><div class="file-size">${(file.size/1024).toFixed(1)} KB</div></div><a href="${url}" download="${escapeHtml(file.name)}" target="_blank"><i class="fas fa-download"></i></a></div>`;
-            }
-
-            function renderUsers() {
-                userListEl.innerHTML = '';
-                const sorted = [...allUsers].sort((a,b) => a.name.localeCompare(b.name));
-                sorted.forEach(u => {
-                    const isYou = u.id === currentUser.id;
-                    const div = document.createElement('div');
-                    div.className = 'user-item';
-                    div.innerHTML = `<div class="user-avatar" style="background:${u.color}">${u.name.charAt(0)}<span class="status-dot"></span></div><span class="user-name ${isYou?'you':''}">${isYou?'You':escapeHtml(u.name)}</span>`;
-                    userListEl.appendChild(div);
-                });
-                userCountEl.textContent = sorted.length;
-            }
-
-            function broadcastMessage(data) {
-                for (let pid in connections) {
-                    const conn = connections[pid];
-                    if (conn.open) { try { conn.send(data); } catch(e) {} }
                 }
-            }
-            function sendToPeer(peerId, data) {
-                const conn = connections[peerId];
-                if (conn && conn.open) { try { conn.send(data); } catch(e) {} }
+                defaultIcon.classList.toggle('active', currentRoomId === 'lobby');
+
+                // Add other rooms
+                const uniqueRooms = [...new Set(rooms)];
+                uniqueRooms.forEach(roomId => {
+                    if (roomId === 'lobby') return;
+                    // Check if icon already exists
+                    let icon = $roomSidebar.querySelector(`[data-room="${CSS.escape(roomId)}"]`);
+                    if (!icon) {
+                        icon = document.createElement('div');
+                        icon.className = 'room-icon';
+                        icon.dataset.room = roomId;
+                        icon.title = roomId;
+                        const initial = roomId.charAt(0).toUpperCase();
+                        icon.textContent = initial;
+                        icon.style.background = getAvatarColor(roomId);
+                        icon.style.color = '#fff';
+                        icon.addEventListener('click', () => switchRoom(roomId));
+                        // Insert before add button
+                        $roomSidebar.insertBefore(icon, $addRoomBtn);
+                    }
+                    icon.classList.toggle('active', currentRoomId === roomId);
+                    // Update unread badge
+                    updateRoomBadgeOnIcon(icon, roomId);
+                });
+
+                updateRoomBadgeOnIcon(defaultIcon, 'lobby');
             }
 
-            function addMessageLocally(msg) {
-                messages.push(msg);
-                renderMessages();
-            }
-
-            function handleMessage(data, conn) {
-                if (!data) return;
-                const type = data.type;
-                if (type === 'user_info') {
-                    const user = data.user;
-                    if (!allUsers.some(u => u.id === user.id)) {
-                        allUsers.push(user);
-                        renderUsers();
-                        addSystemMessage(`${user.name} joined`);
-                        broadcastUserList();
+            function updateRoomBadgeOnIcon(iconEl, roomId) {
+                let badge = iconEl.querySelector('.unread-badge');
+                const counts = getUnreadCounts(roomId);
+                const totalUnread = Object.values(counts).reduce((sum, c) => sum + c, 0);
+                if (totalUnread > 0) {
+                    if (!badge) {
+                        badge = document.createElement('div');
+                        badge.className = 'unread-badge';
+                        iconEl.appendChild(badge);
                     }
-                } else if (type === 'request_user_info') {
-                    if (isHub) {
-                        sendToPeer(conn.peer, { type:'user_info', user:currentUser });
-                        sendToPeer(conn.peer, { type:'user_list', users:allUsers });
-                        sendToPeer(conn.peer, { type:'history', messages:messages });
-                    }
-                } else if (type === 'user_list') {
-                    allUsers = data.users;
-                    renderUsers();
-                } else if (type === 'history') {
-                    messages = data.messages;
-                    renderMessages();
-                } else if (type === 'message') {
-                    // Deduplicate: ignore if we already have a message with the same ID
-                    if (data.id && messages.some(m => m.id === data.id)) return;
-                    const msg = {
-                        id: data.id || ('m_' + Date.now() + '_' + Math.random().toString(36).slice(2,8)),
-                        userId: data.userId || data.senderId,
-                        userName: data.userName || 'Unknown',
-                        content: data.content,
-                        timestamp: data.timestamp || Date.now(),
-                        file: data.file || null
-                    };
-                    messages.push(msg);
-                    renderMessages();
-                    if (isHub) broadcastMessage({ type:'message', ...msg });
-                } else if (type === 'typing') {
-                    // not implemented
+                    badge.textContent = totalUnread > 99 ? '99+' : totalUnread;
+                    badge.style.display = 'flex';
+                } else if (badge) {
+                    badge.style.display = 'none';
+                }
+                // Online dot
+                let dot = iconEl.querySelector('.online-dot');
+                const onlineCount = getOnlineUsersForRoom(roomId).length;
+                if (onlineCount > 1 && !dot) {
+                    dot = document.createElement('div');
+                    dot.className = 'online-dot';
+                    iconEl.appendChild(dot);
+                } else if (onlineCount <= 1 && dot) {
+                    dot.remove();
                 }
             }
 
-            function broadcastUserList() {
-                if (isHub) for (let pid in connections) sendToPeer(pid, { type:'user_list', users:allUsers });
+            function updateRoomBadges() {
+                updateRoomSidebar();
             }
 
-            function addSystemMessage(text) {
-                const msg = {
-                    id: 'sys_' + Date.now(),
-                    userId: 'system',
-                    userName: 'System',
-                    content: '🛈 ' + text,
-                    timestamp: Date.now(),
-                    system: true
-                };
-                messages.push(msg);
-                renderMessages();
-                if (isHub) broadcastMessage({ type:'message', ...msg });
-            }
+            function updateChannelList() {
+                const channels = defaultChannels;
+                $channelList.innerHTML = '';
 
-            function initPeer(room) {
-                roomId = room;
-                roomIdDisplay.textContent = roomId;
-                if (peer) { peer.destroy(); peer = null; }
-                const tempPeer = new Peer(undefined, { debug:2, config:{ iceServers:[{ urls:'stun:stun.l.google.com:19302' }] } });
-                tempPeer.on('open', (id) => {
-                    peerIdDisplay.textContent = 'you: ' + id;
-                    const conn = tempPeer.connect(roomId, { reliable:true });
-                    let connected = false;
-                    conn.on('open', () => {
-                        connected = true;
-                        connectionBadge.textContent = '● Connected (client)';
-                        connectionBadge.style.color = '#23a55a';
-                        showToast(`Joined room #${roomId}`);
-                        peer = tempPeer;
-                        connections[roomId] = conn;
-                        conn.send({ type:'user_info', user:currentUser });
-                        conn.on('data', (data) => handleMessage(data, conn));
-                        conn.on('close', () => {
-                            showToast('Disconnected from hub');
-                            connectionBadge.textContent = '● Disconnected';
-                            connectionBadge.style.color = '#ed4245';
-                            setTimeout(() => initPeer(roomId), 3000);
-                        });
-                    });
-                    tempPeer.on('error', (err) => {
-                        if (err.type === 'peer-unavailable' && !connected) {
-                            tempPeer.destroy();
-                            createHub(roomId);
-                        } else if (!connected) setTimeout(() => initPeer(roomId), 2000);
-                    });
-                    setTimeout(() => { if (!connected && !isHub) { tempPeer.destroy(); createHub(roomId); } }, 5000);
-                    peer = tempPeer;
+                // Category
+                const catDiv = document.createElement('div');
+                catDiv.className = 'channel-category';
+                catDiv.innerHTML = '<span class="cat-chevron">▾</span> TEXT CHANNELS';
+                $channelList.appendChild(catDiv);
+
+                channels.forEach(ch => {
+                    const item = document.createElement('div');
+                    item.className = 'channel-item';
+                    item.dataset.channelId = ch.id;
+                    if (ch.id === currentChannelId) item.classList.add('active');
+                    item.innerHTML = `
+                <span class="channel-icon">${ch.icon}</span>
+                <span>${ch.name}</span>
+              `;
+                    // Unread badge
+                    const counts = getUnreadCounts(currentRoomId);
+                    const unread = counts[ch.id] || 0;
+                    if (unread > 0) {
+                        const badge = document.createElement('span');
+                        badge.className = 'unread-count';
+                        badge.textContent = unread > 99 ? '99+' : unread;
+                        item.appendChild(badge);
+                    }
+                    item.addEventListener('click', () => switchChannel(ch.id));
+                    $channelList.appendChild(item);
                 });
-                tempPeer.on('error', (err) => { if (err.type !== 'peer-unavailable') setTimeout(() => initPeer(roomId), 3000); });
-                peer = tempPeer;
+
+                // Voice category
+                const voiceCat = document.createElement('div');
+                voiceCat.className = 'channel-category';
+                voiceCat.innerHTML = '<span class="cat-chevron">▾</span> VOICE CHANNELS';
+                voiceCat.style.marginTop = '8px';
+                $channelList.appendChild(voiceCat);
+
+                const vcItem = document.createElement('div');
+                vcItem.className = 'channel-item';
+                vcItem.dataset.channelId = 'voice-chat';
+                if ('voice-chat' === currentChannelId) vcItem.classList.add('active');
+                vcItem.innerHTML = '<span class="channel-icon">🔊</span><span>Voice Chat</span>';
+                vcItem.addEventListener('click', () => switchChannel('voice-chat'));
+                $channelList.appendChild(vcItem);
+
+                // Update room header
+                $roomHeader.innerHTML = `<span>${getRoomIcon(currentRoomId)} ${sanitize(currentRoomId)}</span><span class="chevron">▾</span>`;
             }
 
-            function createHub(roomId) {
-                isHub = true;
-                connectionBadge.textContent = '● Hub (host)';
-                connectionBadge.style.color = '#f0b232';
-                showToast(`Created room #${roomId}`);
-                const hubPeer = new Peer(roomId, { debug:2, config:{ iceServers:[{ urls:'stun:stun.l.google.com:19302' }] } });
-                hubPeer.on('open', (id) => {
-                    peerIdDisplay.textContent = 'you: ' + id;
-                    peer = hubPeer;
-                    if (!allUsers.some(u => u.id === currentUser.id)) { allUsers.push(currentUser); renderUsers(); }
-                    hubPeer.on('connection', (conn) => {
-                        const peerId = conn.peer;
-                        connections[peerId] = conn;
-                        conn.on('data', (data) => handleMessage(data, conn));
-                        conn.on('close', () => {
-                            const user = allUsers.find(u => u.id === peerId);
-                            if (user) { allUsers = allUsers.filter(u => u.id !== peerId); renderUsers(); addSystemMessage(`${user.name} left`); }
-                            delete connections[peerId];
-                        });
-                        conn.send({ type:'request_user_info' });
-                    });
-                    hubPeer.on('error', (err) => { if (err.type === 'unavailable-id') { isHub = false; hubPeer.destroy(); initPeer(roomId); } });
-                });
-                hubPeer.on('error', (err) => { if (err.type === 'unavailable-id') { isHub = false; hubPeer.destroy(); initPeer(roomId); } });
+            function getRoomIcon(roomId) {
+                if (roomId === 'lobby') return '🏠';
+                return '💠';
             }
 
-            async function sendFiles(files) {
-                if (!peer) return showToast('Not connected');
-                for (let file of files) {
-                    if (file.size > 10*1024*1024) { showToast('File too large (max 10 MB)'); continue; }
-                    const base64 = await new Promise((resolve, reject) => {
-                        const reader = new FileReader();
-                        reader.onload = () => resolve(reader.result);
-                        reader.onerror = reject;
-                        reader.readAsDataURL(file);
+            function switchChannel(channelId) {
+                currentChannelId = channelId;
+                localStorage.setItem('chat_current_channel_' + currentRoomId, channelId);
+                const ch = defaultChannels.find(c => c.id === channelId) || { name: channelId, desc: '' };
+                $currentChannelName.textContent = ch.name || channelId;
+                $currentChannelDesc.textContent = ch.desc || '';
+                $messageInput.placeholder = `Message #${ch.name || channelId}`;
+                updateChannelList();
+                renderAllMessages();
+                clearUnread(currentRoomId, channelId);
+                updateRoomBadges();
+                scrollToBottom();
+                // Request sync for this channel
+                if (broadcastChannel) {
+                    broadcastChannel.postMessage({
+                        type: 'request_sync',
+                        from: currentUsername,
+                        roomId: currentRoomId,
+                        channelId: channelId,
+                        timestamp: Date.now()
                     });
-                    const fileData = { name:file.name, type:file.type, size:file.size, dataUrl:base64 };
-                    const msgId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2,8);
-                    const msg = {
-                        type:'message', id:msgId,
-                        userId:currentUser.id, userName:currentUser.name,
-                        content:'', timestamp:Date.now(), file:fileData
-                    };
-                    addMessageLocally(msg);
-                    if (!isHub) {
-                        if (connections[roomId] && connections[roomId].open) connections[roomId].send(msg);
-                    } else broadcastMessage(msg);
+                }
+                updateEmptyState();
+            }
+
+            function switchRoom(roomId) {
+                if (currentRoomId === roomId) return;
+                currentRoomId = roomId;
+                localStorage.setItem('chat_current_room', roomId);
+                currentChannelId = localStorage.getItem('chat_current_channel_' + roomId) || 'general';
+                setupBroadcastChannel(roomId);
+                updateRoomSidebar();
+                updateChannelList();
+                const ch = defaultChannels.find(c => c.id === currentChannelId) || { name: currentChannelId, desc: '' };
+                $currentChannelName.textContent = ch.name || currentChannelId;
+                $currentChannelDesc.textContent = ch.desc || '';
+                $messageInput.placeholder = `Message #${ch.name || currentChannelId}`;
+                renderAllMessages();
+                clearUnread(roomId, currentChannelId);
+                updateRoomBadges();
+                updateMembersList();
+                scrollToBottom();
+                updateEmptyState();
+                // Request sync
+                if (broadcastChannel) {
+                    broadcastChannel.postMessage({
+                        type: 'request_sync',
+                        from: currentUsername,
+                        roomId: currentRoomId,
+                        channelId: currentChannelId,
+                        timestamp: Date.now()
+                    });
                 }
             }
 
-            function sendTextMessage() {
-                const content = messageInput.value.trim();
-                if (!content && !fileInput.files.length) return;
-                if (fileInput.files.length) {
-                    sendFiles(fileInput.files);
-                    fileInput.value = '';
-                    messageInput.value = '';
+            function renderAllMessages() {
+                $messagesContainer.innerHTML = '';
+                const msgs = getMessages(currentRoomId, currentChannelId);
+                if (msgs.length === 0) {
+                    updateEmptyState();
                     return;
                 }
-                if (!content) return;
-                const msgId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2,8);
-                const msg = {
-                    type:'message', id:msgId,
-                    userId:currentUser.id, userName:currentUser.name,
-                    content, timestamp:Date.now()
-                };
-                addMessageLocally(msg);
-                if (!isHub) {
-                    if (connections[roomId] && connections[roomId].open) connections[roomId].send(msg);
-                    else showToast('Not connected to hub');
-                } else broadcastMessage(msg);
-                messageInput.value = '';
-                messageInput.focus();
+                $emptyState.style.display = 'none';
+                let lastDate = null;
+                let lastUsername = null;
+                let lastTimestamp = null;
+
+                msgs.forEach((msg, idx) => {
+                    const msgDate = formatDate(msg.timestamp);
+                    if (msgDate !== lastDate) {
+                        const dateDiv = document.createElement('div');
+                        dateDiv.className = 'date-divider';
+                        dateDiv.innerHTML = `<span>${msgDate}</span>`;
+                        $messagesContainer.appendChild(dateDiv);
+                        lastDate = msgDate;
+                        lastUsername = null;
+                    }
+
+                    // Group messages from same user within 5 minutes
+                    const timeDiff = lastTimestamp ? new Date(msg.timestamp) - new Date(lastTimestamp) : Infinity;
+                    const sameUser = msg.username === lastUsername && timeDiff < 300000 && msgDate === lastDate;
+
+                    if (sameUser && idx > 0) {
+                        // Continuation message
+                        const group = $messagesContainer.lastElementChild;
+                        if (group && group.classList.contains('message-group')) {
+                            const content = group.querySelector('.msg-content');
+                            const textEl = document.createElement('div');
+                            textEl.className = 'msg-text';
+                            textEl.innerHTML = linkify(sanitize(msg.text));
+                            content.appendChild(textEl);
+                            // Add reactions if any
+                            if (msg.reactions && Object.keys(msg.reactions).length > 0) {
+                                const reactionsDiv = createReactionsElement(msg);
+                                content.appendChild(reactionsDiv);
+                            }
+                            group.dataset.messageId = msg.id;
+                            // Update timestamp on hover title
+                            group.title = formatTime(msg.timestamp);
+                        }
+                    } else {
+                        const group = createMessageGroup(msg);
+                        $messagesContainer.appendChild(group);
+                    }
+
+                    lastUsername = msg.username;
+                    lastTimestamp = msg.timestamp;
+                });
+                updateEmptyState();
             }
 
-            function joinRoom(room) {
-                if (!room || !room.trim()) return showToast('Enter a room ID');
-                room = room.trim().toLowerCase().replace(/\s+/g,'-');
-                messages = []; allUsers = []; isHub = false;
-                if (peer) { peer.destroy(); peer = null; }
-                connections = {};
-                initPeer(room);
-                roomIdDisplay.textContent = room;
-            }
-            function createNewRoom() {
-                const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-                let id = '';
-                for (let i=0;i<6;i++) id += chars.charAt(Math.floor(Math.random()*chars.length));
-                joinRoom(id);
-                showToast(`New room: #${id}`);
+            function createMessageGroup(msg) {
+                const group = document.createElement('div');
+                group.className = 'message-group';
+                group.dataset.messageId = msg.id;
+                group.dataset.username = msg.username;
+                group.title = formatTime(msg.timestamp);
+
+                const avatarColor = msg.avatarColor || getAvatarColor(msg.username);
+                const avatar = document.createElement('div');
+                avatar.className = 'msg-avatar';
+                avatar.style.background = avatarColor;
+                avatar.style.color = '#fff';
+                avatar.textContent = getInitial(msg.username);
+                avatar.title = msg.username;
+                avatar.addEventListener('click', () => showUserProfile(msg.username));
+
+                const content = document.createElement('div');
+                content.className = 'msg-content';
+
+                const header = document.createElement('div');
+                header.className = 'msg-header';
+                const usernameEl = document.createElement('span');
+                usernameEl.className = 'msg-username';
+                usernameEl.style.color = avatarColor;
+                usernameEl.textContent = msg.username;
+                usernameEl.addEventListener('click', () => showUserProfile(msg.username));
+                const timestampEl = document.createElement('span');
+                timestampEl.className = 'msg-timestamp';
+                timestampEl.textContent = formatTime(msg.timestamp);
+                header.appendChild(usernameEl);
+                header.appendChild(timestampEl);
+
+                const textEl = document.createElement('div');
+                textEl.className = 'msg-text';
+                textEl.innerHTML = linkify(sanitize(msg.text));
+
+                content.appendChild(header);
+                content.appendChild(textEl);
+
+                // Reactions
+                if (msg.reactions && Object.keys(msg.reactions).length > 0) {
+                    const reactionsDiv = createReactionsElement(msg);
+                    content.appendChild(reactionsDiv);
+                }
+
+                // Action buttons (appear on hover)
+                const actions = document.createElement('div');
+                actions.className = 'msg-actions';
+                actions.innerHTML = `
+              <button class="msg-action-btn" title="Add Reaction" data-action="react">😊</button>
+              <button class="msg-action-btn" title="Reply" data-action="reply">↩️</button>
+              <button class="msg-action-btn" title="Copy Text" data-action="copy">📋</button>
+            `;
+                actions.querySelector('[data-action="react"]').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    showQuickReactionPicker(msg.id);
+                });
+                actions.querySelector('[data-action="reply"]').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    $messageInput.value = `@${msg.username} `;
+                    $messageInput.focus();
+                    updateSendButton();
+                });
+                actions.querySelector('[data-action="copy"]').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    navigator.clipboard.writeText(msg.text).then(() => showToast('Copied!'));
+                });
+
+                group.appendChild(avatar);
+                group.appendChild(content);
+                group.appendChild(actions);
+
+                return group;
             }
 
-            function init() {
-                currentUser = getInitialUser();
-                const params = new URLSearchParams(window.location.search);
-                const roomParam = params.get('room');
-                if (roomParam) joinRoom(roomParam);
-                else createNewRoom();
+            function createReactionsElement(msg) {
+                const div = document.createElement('div');
+                div.className = 'msg-reactions';
+                Object.entries(msg.reactions || {}).forEach(([emoji, users]) => {
+                    const span = document.createElement('span');
+                    span.className = 'msg-reaction';
+                    if (users.includes(currentUsername)) span.classList.add('active');
+                    span.textContent = `${emoji} ${users.length}`;
+                    span.title = users.join(', ');
+                    span.addEventListener('click', () => {
+                        toggleReaction(msg.id, emoji);
+                    });
+                    div.appendChild(span);
+                });
+                // Add reaction button
+                const addBtn = document.createElement('span');
+                addBtn.className = 'msg-reaction';
+                addBtn.textContent = '+';
+                addBtn.style.opacity = '0.6';
+                addBtn.title = 'Add reaction';
+                addBtn.addEventListener('click', () => showQuickReactionPicker(msg.id));
+                div.appendChild(addBtn);
+                return div;
+            }
 
-                sendBtn.addEventListener('click', sendTextMessage);
-                messageInput.addEventListener('keydown', (e) => { if (e.key==='Enter'&&!e.shiftKey) { e.preventDefault(); sendTextMessage(); } });
-                attachBtn.addEventListener('click', () => fileInput.click());
-                fileInput.addEventListener('change', () => { if (fileInput.files.length) sendTextMessage(); });
-                document.addEventListener('paste', (e) => {
-                    const items = e.clipboardData?.items;
-                    if (!items) return;
-                    for (let item of items) {
-                        if (item.type.startsWith('image/')) {
-                            const file = item.getAsFile();
-                            if (file) { sendFiles([file]); e.preventDefault(); break; }
+            function appendMessageToUI(msg, scroll = false) {
+                $emptyState.style.display = 'none';
+                const container = $messagesContainer;
+                const lastGroup = container.lastElementChild;
+                const msgs = getMessages(currentRoomId, currentChannelId);
+                const msgIdx = msgs.findIndex(m => m.id === msg.id);
+                const prevMsg = msgIdx > 0 ? msgs[msgIdx - 1] : null;
+
+                const timeDiff = prevMsg ? new Date(msg.timestamp) - new Date(prevMsg.timestamp) : Infinity;
+                const sameUser = prevMsg && prevMsg.username === msg.username && timeDiff < 300000 &&
+                    formatDate(msg.timestamp) === formatDate(prevMsg.timestamp);
+
+                if (sameUser && lastGroup && lastGroup.classList.contains('message-group') && lastGroup.dataset
+                    .username === msg.username) {
+                    const content = lastGroup.querySelector('.msg-content');
+                    const textEl = document.createElement('div');
+                    textEl.className = 'msg-text';
+                    textEl.innerHTML = linkify(sanitize(msg.text));
+                    content.appendChild(textEl);
+                    lastGroup.dataset.messageId = msg.id;
+                    lastGroup.title = formatTime(msg.timestamp);
+                    if (msg.reactions && Object.keys(msg.reactions).length > 0) {
+                        const existingReactions = content.querySelector('.msg-reactions');
+                        if (existingReactions) existingReactions.remove();
+                        content.appendChild(createReactionsElement(msg));
+                    }
+                } else {
+                    // Check date divider
+                    const msgDate = formatDate(msg.timestamp);
+                    const lastDateDiv = container.querySelector('.date-divider:last-of-type');
+                    let needDateDiv = true;
+                    if (lastDateDiv) {
+                        const spanText = lastDateDiv.querySelector('span')?.textContent;
+                        if (spanText === msgDate) needDateDiv = false;
+                    }
+                    if (needDateDiv) {
+                        const dateDiv = document.createElement('div');
+                        dateDiv.className = 'date-divider';
+                        dateDiv.innerHTML = `<span>${msgDate}</span>`;
+                        container.appendChild(dateDiv);
+                    }
+                    const group = createMessageGroup(msg);
+                    container.appendChild(group);
+                }
+                if (scroll) scrollToBottom();
+                updateEmptyState();
+            }
+
+            function updateReactionInUI(messageId, emoji, username, action) {
+                const group = $messagesContainer.querySelector(`[data-message-id="${messageId}"]`);
+                if (!group) return;
+                const content = group.querySelector('.msg-content');
+                let reactionsDiv = content.querySelector('.msg-reactions');
+                if (!reactionsDiv) {
+                    reactionsDiv = document.createElement('div');
+                    reactionsDiv.className = 'msg-reactions';
+                    content.appendChild(reactionsDiv);
+                }
+                // Find or create reaction span
+                let reactionSpan = null;
+                reactionsDiv.querySelectorAll('.msg-reaction').forEach(span => {
+                    if (span.textContent.startsWith(emoji)) reactionSpan = span;
+                });
+                if (action === 'add') {
+                    if (!reactionSpan) {
+                        reactionSpan = document.createElement('span');
+                        reactionSpan.className = 'msg-reaction';
+                        reactionSpan.addEventListener('click', () => toggleReaction(messageId, emoji));
+                        // Insert before the + button
+                        const addBtn = reactionsDiv.querySelector('.msg-reaction:last-child');
+                        if (addBtn && addBtn.textContent === '+') {
+                            reactionsDiv.insertBefore(reactionSpan, addBtn);
+                        } else {
+                            reactionsDiv.appendChild(reactionSpan);
                         }
                     }
-                });
-                copyRoomBtn.addEventListener('click', () => navigator.clipboard.writeText(roomId).then(() => showToast('Room ID copied!')));
-                newRoomBtn.addEventListener('click', createNewRoom);
-                joinRoomBtn.addEventListener('click', () => {
-                    const room = joinRoomInput.value.trim();
-                    if (room) { joinRoom(room); joinRoomInput.value = ''; } else showToast('Enter a room ID');
-                });
-                joinRoomInput.addEventListener('keydown', (e) => { if (e.key==='Enter') joinRoomBtn.click(); });
-                document.getElementById('emojiBtn').addEventListener('click', () => { messageInput.value += randomItem(emojis); messageInput.focus(); });
+                    const currentUsers = reactionSpan.title ? reactionSpan.title.split(', ') : [];
+                    if (!currentUsers.includes(username)) currentUsers.push(username);
+                    reactionSpan.textContent = `${emoji} ${currentUsers.length}`;
+                    reactionSpan.title = currentUsers.join(', ');
+                    if (username === currentUsername) reactionSpan.classList.add('active');
+                } else {
+                    if (reactionSpan) {
+                        const currentUsers = reactionSpan.title ? reactionSpan.title.split(', ') : [];
+                        const updated = currentUsers.filter(u => u !== username);
+                        if (updated.length === 0) {
+                            reactionSpan.remove();
+                        } else {
+                            reactionSpan.textContent = `${emoji} ${updated.length}`;
+                            reactionSpan.title = updated.join(', ');
+                            if (username === currentUsername) reactionSpan.classList.remove('active');
+                        }
+                    }
+                }
+                // Remove reactions div if empty (only + button remains)
+                if (reactionsDiv && reactionsDiv.querySelectorAll('.msg-reaction').length <= 1) {
+                    const onlyPlus = reactionsDiv.querySelector('.msg-reaction');
+                    if (!onlyPlus || onlyPlus.textContent === '+') {
+                        reactionsDiv.remove();
+                    }
+                }
             }
 
-            document.addEventListener('DOMContentLoaded', init);
-            if (document.readyState !== 'loading') init();
+            function toggleReaction(messageId, emoji) {
+                const msgs = getMessages(currentRoomId, currentChannelId);
+                const msg = msgs.find(m => m.id === messageId);
+                if (!msg) return;
+                if (!msg.reactions) msg.reactions = {};
+                if (!msg.reactions[emoji]) msg.reactions[emoji] = [];
+                const idx = msg.reactions[emoji].indexOf(currentUsername);
+                const action = idx >= 0 ? 'remove' : 'add';
+                if (action === 'add') {
+                    msg.reactions[emoji].push(currentUsername);
+                } else {
+                    msg.reactions[emoji].splice(idx, 1);
+                    if (msg.reactions[emoji].length === 0) delete msg.reactions[emoji];
+                }
+                saveMessages(currentRoomId, currentChannelId, msgs);
+                updateReactionInUI(messageId, emoji, currentUsername, action);
+                // Broadcast reaction
+                if (broadcastChannel) {
+                    broadcastChannel.postMessage({
+                        type: 'reaction',
+                        from: currentUsername,
+                        roomId: currentRoomId,
+                        channelId: currentChannelId,
+                        messageId: messageId,
+                        emoji: emoji,
+                        action: action,
+                        timestamp: Date.now()
+                    });
+                }
+            }
+
+            function showQuickReactionPicker(messageId) {
+                const quickEmojis = ['👍', '❤️', '😂', '🎉', '🔥', '👏', '😮', '😢'];
+                const group = $messagesContainer.querySelector(`[data-message-id="${messageId}"]`);
+                if (!group) return;
+                let picker = group.querySelector('.quick-emoji-picker');
+                if (picker) {
+                    picker.remove();
+                    return;
+                }
+                picker = document.createElement('div');
+                picker.className = 'msg-actions';
+                picker.style.cssText = 'position:absolute;right:20px;top:-40px;opacity:1;gap:2px;padding:4px;z-index:5;';
+                picker.classList.add('quick-emoji-picker');
+                quickEmojis.forEach(emoji => {
+                    const btn = document.createElement('button');
+                    btn.className = 'msg-action-btn';
+                    btn.textContent = emoji;
+                    btn.style.fontSize = '18px';
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        toggleReaction(messageId, emoji);
+                        picker.remove();
+                    });
+                    picker.appendChild(btn);
+                });
+                group.appendChild(picker);
+                // Auto-remove after 3 seconds
+                setTimeout(() => { if (picker.parentNode) picker.remove(); }, 3000);
+            }
+
+            function showTypingIndicator(username, isTyping) {
+                if (isTyping) {
+                    $typingIndicator.style.display = 'flex';
+                    $typingText.textContent = `${username} is typing`;
+                } else {
+                    $typingIndicator.style.display = 'none';
+                    $typingText.textContent = '';
+                }
+                // Auto-hide after 4 seconds
+                clearTimeout(typingTimer);
+                if (isTyping) {
+                    typingTimer = setTimeout(() => {
+                        $typingIndicator.style.display = 'none';
+                    }, 4000);
+                }
+            }
+
+            function scrollToBottom() {
+                requestAnimationFrame(() => {
+                    $messagesContainer.scrollTop = $messagesContainer.scrollHeight;
+                });
+            }
+
+            function updateEmptyState() {
+                const msgs = getMessages(currentRoomId, currentChannelId);
+                if (msgs.length === 0) {
+                    $emptyState.style.display = 'flex';
+                } else {
+                    $emptyState.style.display = 'none';
+                }
+            }
+
+            function updateMembersList() {
+                const online = getOnlineUsersForRoom(currentRoomId);
+                // Ensure current user is in the list
+                if (!online.includes(currentUsername)) {
+                    online.push(currentUsername);
+                    updateOnlineUser(currentUsername, getAvatarColor(currentUsername), currentRoomId);
+                }
+                $membersHeader.textContent = `ONLINE — ${online.length}`;
+                $membersList.innerHTML = '';
+                // Sort: current user first, then alphabetical
+                const sorted = [...online].sort((a, b) => {
+                    if (a === currentUsername) return -1;
+                    if (b === currentUsername) return 1;
+                    return a.localeCompare(b);
+                });
+                sorted.forEach(username => {
+                    const item = document.createElement('div');
+                    item.className = 'member-item';
+                    const color = getAvatarColor(username);
+                    const isSelf = username === currentUsername;
+                    item.innerHTML = `
+                <div class="member-avatar" style="background:${color};color:#fff;">
+                  ${getInitial(username)}
+                  <div class="online-indicator"></div>
+                </div>
+                <span class="member-name">${sanitize(username)}${isSelf ? ' (you)' : ''}</span>
+              `;
+                    item.addEventListener('click', () => showUserProfile(username));
+                    $membersList.appendChild(item);
+                });
+            }
+
+            function showUserProfile(username) {
+                const color = getAvatarColor(username);
+                const isSelf = username === currentUsername;
+                const online = getOnlineUsersForRoom(currentRoomId).includes(username);
+                showModal(
+                    `${sanitize(username)}'s Profile`,
+                    `
+              <div style="display:flex;align-items:center;gap:16px;margin-bottom:12px;">
+                <div style="width:56px;height:56px;border-radius:50%;background:${color};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:24px;">${getInitial(username)}</div>
+                <div>
+                  <strong style="font-size:18px;">${sanitize(username)}</strong>
+                  <div style="font-size:12px;color:var(--text-muted);">${online ? '🟢 Online' : '⚫ Offline'} ${isSelf ? '(You)' : ''}</div>
+                </div>
+              </div>
+              <p>Avatar color: <span style="display:inline-block;width:16px;height:16px;background:${color};border-radius:4px;vertical-align:middle;"></span> ${color}</p>
+            `, [{ text: 'Close', cls: 'btn-secondary', callback: () => {} }]
+                );
+            }
+
+            function updateSendButton() {
+                const val = $messageInput.value.trim();
+                if (val.length > 0) {
+                    $sendBtn.classList.add('active');
+                } else {
+                    $sendBtn.classList.remove('active');
+                }
+                // Auto-resize textarea
+                $messageInput.style.height = 'auto';
+                $messageInput.style.height = Math.min($messageInput.scrollHeight, 150) + 'px';
+            }
+
+            // ==================== EMOJI PICKER ====================
+            function buildEmojiPicker() {
+                const emojis = [
+                    '😀', '😃', '😄', '😁', '😅', '😂', '🤣', '😊', '😇', '🙂',
+                    '😉', '😌', '😍', '🥰', '😘', '😗', '😋', '😛', '😜', '🤪',
+                    '😎', '🤩', '🥳', '😏', '😒', '😞', '😔', '😟', '😕', '🙁',
+                    '😣', '😖', '😫', '😩', '🥺', '😢', '😭', '😤', '😠', '😡',
+                    '🤬', '🤯', '😳', '🥵', '🥶', '😱', '😨', '😰', '😥', '😓',
+                    '👍', '👎', '👏', '🙌', '🤝', '💪', '🔥', '⭐', '❤️', '💙',
+                    '💚', '💛', '🧡', '💜', '🖤', '🤍', '💯', '✅', '❌', '⚠️',
+                    '🎉', '🎊', '🎂', '🍕', '🍔', '☕', '🍿', '🎮', '🎵', '📚',
+                    '💻', '📱', '💡', '🏠', '🚀', '🌈', '☀️', '🌙', '⚡', '💎',
+                ];
+                $emojiPicker.innerHTML = '';
+                emojis.forEach(emoji => {
+                    const item = document.createElement('div');
+                    item.className = 'emoji-item';
+                    item.textContent = emoji;
+                    item.addEventListener('click', () => {
+                        insertEmoji(emoji);
+                    });
+                    $emojiPicker.appendChild(item);
+                });
+            }
+
+            function insertEmoji(emoji) {
+                const input = $messageInput;
+                const start = input.selectionStart;
+                const end = input.selectionEnd;
+                const text = input.value;
+                input.value = text.substring(0, start) + emoji + text.substring(end);
+                input.selectionStart = input.selectionEnd = start + emoji.length;
+                input.focus();
+                updateSendButton();
+                $emojiPicker.classList.remove('show');
+            }
+
+            function sendMessage() {
+                const text = $messageInput.value.trim();
+                if (!text || !currentUsername) return;
+
+                const msg = {
+                    id: generateId(),
+                    username: currentUsername,
+                    text: text,
+                    timestamp: new Date().toISOString(),
+                    avatarColor: getAvatarColor(currentUsername),
+                    reactions: {},
+                };
+
+                const msgs = addMessage(currentRoomId, currentChannelId, msg);
+                appendMessageToUI(msg, true);
+                updateEmptyState();
+                $messageInput.value = '';
+                $messageInput.style.height = 'auto';
+                updateSendButton();
+                scrollToBottom();
+
+                // Broadcast
+                if (broadcastChannel) {
+                    broadcastChannel.postMessage({
+                        type: 'message',
+                        ...msg,
+                        roomId: currentRoomId,
+                        channelId: currentChannelId,
+                    });
+                    // Stop typing
+                    broadcastChannel.postMessage({
+                        type: 'stop_typing',
+                        from: currentUsername,
+                        roomId: currentRoomId,
+                        channelId: currentChannelId,
+                        timestamp: Date.now()
+                    });
+                }
+                updateOnlineUsers(currentRoomId);
+                updateMembersList();
+            }
+
+            // ==================== EVENT HANDLERS ====================
+            $sendBtn.addEventListener('click', () => {
+                if ($messageInput.value.trim()) sendMessage();
+            });
+
+            $messageInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    if ($messageInput.value.trim()) sendMessage();
+                }
+            });
+
+            $messageInput.addEventListener('input', () => {
+                updateSendButton();
+                // Broadcast typing
+                if ($messageInput.value.trim() && broadcastChannel) {
+                    broadcastChannel.postMessage({
+                        type: 'typing',
+                        from: currentUsername,
+                        roomId: currentRoomId,
+                        channelId: currentChannelId,
+                        timestamp: Date.now()
+                    });
+                    clearTimeout(typingTimer);
+                    typingTimer = setTimeout(() => {
+                        if (broadcastChannel) {
+                            broadcastChannel.postMessage({
+                                type: 'stop_typing',
+                                from: currentUsername,
+                                roomId: currentRoomId,
+                                channelId: currentChannelId,
+                                timestamp: Date.now()
+                            });
+                        }
+                    }, 2000);
+                }
+            });
+
+            $emojiBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                $emojiPicker.classList.toggle('show');
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!$emojiPicker.contains(e.target) && e.target !== $emojiBtn) {
+                    $emojiPicker.classList.remove('show');
+                }
+                // Close quick emoji pickers
+                document.querySelectorAll('.quick-emoji-picker').forEach(p => {
+                    if (!p.contains(e.target)) p.remove();
+                });
+            });
+
+            $addRoomBtn.addEventListener('click', () => {
+                showModal(
+                    'Create or Join a Room',
+                    `
+              <label>Room ID</label>
+              <input type="text" id="newRoomIdInput" placeholder="Enter room ID (e.g., my-awesome-server)" maxlength="30">
+              <p style="font-size:11px;color:var(--text-muted);margin-top:-8px;">Share this Room ID with friends so they can join. Open multiple browser tabs with the same Room ID to test multi-user chat!</p>
+            `, [
+                        { text: 'Cancel', cls: 'btn-secondary', callback: () => {} },
+                        {
+                            text: 'Join Room',
+                            cls: 'btn-primary',
+                            callback: () => {
+                                const input = document.getElementById('newRoomIdInput');
+                                const roomId = input.value.trim().toLowerCase().replace(/[^a-z0-9-_]/g,
+                                    '');
+                                if (!roomId || roomId.length < 2) {
+                                    showToast('Please enter a valid Room ID (at least 2 characters)');
+                                    return;
+                                }
+                                if (!rooms.includes(roomId)) {
+                                    rooms.push(roomId);
+                                    localStorage.setItem('chat_rooms', JSON.stringify(rooms));
+                                }
+                                switchRoom(roomId);
+                                updateRoomSidebar();
+                                showToast(`Joined room: ${roomId}`);
+                            }
+                        },
+                    ]
+                );
+                // Focus input
+                setTimeout(() => {
+                    const inp = document.getElementById('newRoomIdInput');
+                    if (inp) inp.focus();
+                }, 100);
+            });
+
+            $settingsBtn.addEventListener('click', () => {
+                showModal(
+                    'User Settings',
+                    `
+              <label>Your Username</label>
+              <input type="text" id="settingsUsername" value="${sanitize(currentUsername)}" maxlength="25" placeholder="Enter username">
+            `, [
+                        { text: 'Cancel', cls: 'btn-secondary', callback: () => {} },
+                        {
+                            text: 'Save',
+                            cls: 'btn-primary',
+                            callback: () => {
+                                const newName = document.getElementById('settingsUsername').value.trim();
+                                if (!newName || newName.length < 2) {
+                                    showToast('Username must be at least 2 characters');
+                                    return;
+                                }
+                                const oldName = currentUsername;
+                                currentUsername = newName;
+                                localStorage.setItem('chat_username', currentUsername);
+                                $currentUsername.textContent = currentUsername;
+                                $currentUserInitial.textContent = getInitial(currentUsername);
+                                $currentUserAvatar.style.background = getAvatarColor(
+                                currentUsername);
+                                updateMembersList();
+                                updateRoomBadges();
+                                announcePresence();
+                                showToast(`Username changed to ${currentUsername}`);
+                                // Update messages from old username in cache
+                                Object.keys(messageCache).forEach(rid => {
+                                    Object.keys(messageCache[rid] || {}).forEach(cid => {
+                                        messageCache[rid][cid].forEach(m => {
+                                            if (m.username === oldName) m.username =
+                                                currentUsername;
+                                        });
+                                        saveMessages(rid, cid, messageCache[rid][cid]);
+                                    });
+                                });
+                                if (currentRoomId) renderAllMessages();
+                            }
+                        },
+                    ]
+                );
+                setTimeout(() => {
+                    const inp = document.getElementById('settingsUsername');
+                    if (inp) inp.focus();
+                }, 100);
+            });
+
+            $roomHeader.addEventListener('click', () => {
+                // Show room info / switch room modal
+                const roomList = [...new Set(rooms)].map(r =>
+                    `<div class="channel-item" data-switch-room="${sanitize(r)}" style="cursor:pointer;margin:4px 0;${r === currentRoomId ? 'background:var(--channel-active);color:var(--text-primary);' : ''}">
+                <span>${getRoomIcon(r)}</span> <span>${sanitize(r)}</span> ${r === currentRoomId ? '<span style="margin-left:auto;font-size:10px;color:var(--green);">● Active</span>' : ''}
+              </div>`
+                ).join('');
+                showModal(
+                    'Switch Room',
+                    `
+              <p>Select a room to switch to:</p>
+              <div style="max-height:250px;overflow-y:auto;">${roomList}</div>
+              <p style="font-size:11px;color:var(--text-muted);margin-top:8px;">Click + in the sidebar to create/join a new room.</p>
+            `, [{ text: 'Close', cls: 'btn-secondary', callback: () => {} }]
+                );
+                // Bind room switching
+                setTimeout(() => {
+                    document.querySelectorAll('[data-switch-room]').forEach(el => {
+                        el.addEventListener('click', () => {
+                            const rid = el.dataset.switchRoom;
+                            if (rid !== currentRoomId) {
+                                switchRoom(rid);
+                                updateRoomSidebar();
+                                closeModal();
+                            }
+                        });
+                    });
+                }, 150);
+            });
+
+            $toggleMembersBtn.addEventListener('click', () => {
+                $membersSidebar.style.display = $membersSidebar.style.display === 'none' ? 'flex' : 'none';
+            });
+
+            $roomInfoBtn.addEventListener('click', () => {
+                const online = getOnlineUsersForRoom(currentRoomId);
+                showModal(
+                    `Room: ${sanitize(currentRoomId)}`,
+                    `
+              <p><strong>Room ID:</strong> ${sanitize(currentRoomId)}</p>
+              <p><strong>Online Users:</strong> ${online.length}</p>
+              <p><strong>Current Channel:</strong> #${sanitize(currentChannelId)}</p>
+              <p style="font-size:11px;color:var(--text-muted);">Share this Room ID (<code>${sanitize(currentRoomId)}</code>) with others so they can join. Open multiple browser tabs to test real-time multi-user chat!</p>
+            `, [{ text: 'Close', cls: 'btn-secondary', callback: () => {} }]
+                );
+            });
+
+            $attachBtn.addEventListener('click', () => {
+                showToast('File attachments are simulated in this demo. In a production app, this would open a file picker.',
+                    3500);
+            });
+
+            $searchBar.addEventListener('input', () => {
+                const query = $searchBar.value.trim().toLowerCase();
+                if (!query) {
+                    // Show all messages
+                    $messagesContainer.querySelectorAll('.message-group').forEach(g => g.style.display =
+                        'flex');
+                    $messagesContainer.querySelectorAll('.date-divider').forEach(d => d.style.display = 'block');
+                    return;
+                }
+                $messagesContainer.querySelectorAll('.message-group').forEach(g => {
+                    const text = g.querySelector('.msg-text')?.textContent.toLowerCase() || '';
+                    const username = g.dataset.username?.toLowerCase() || '';
+                    if (text.includes(query) || username.includes(query)) {
+                        g.style.display = 'flex';
+                        g.classList.add('mention-highlight');
+                    } else {
+                        g.style.display = 'none';
+                        g.classList.remove('mention-highlight');
+                    }
+                });
+                $messagesContainer.querySelectorAll('.date-divider').forEach(d => d.style.display = 'none');
+            });
+
+            $searchBar.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    $searchBar.value = '';
+                    $searchBar.dispatchEvent(new Event('input'));
+                    $searchBar.blur();
+                }
+            });
+
+            // Click on room sidebar icons (for lobby)
+            document.getElementById('defaultRoomIcon').addEventListener('click', () => {
+                if (currentRoomId !== 'lobby') {
+                    switchRoom('lobby');
+                    updateRoomSidebar();
+                }
+            });
+
+            // Handle page unload
+            window.addEventListener('beforeunload', () => {
+                announceOffline();
+            });
+
+            // Periodic presence announcement
+            setInterval(() => {
+                announcePresence();
+                // Clean stale users
+                updateOnlineUsers(currentRoomId);
+                updateMembersList();
+            }, 15000);
+
+            // Handle tab visibility
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && currentRoomId) {
+                    clearUnread(currentRoomId, currentChannelId);
+                    updateRoomBadges();
+                    announcePresence();
+                    if (broadcastChannel) {
+                        broadcastChannel.postMessage({
+                            type: 'request_sync',
+                            from: currentUsername,
+                            roomId: currentRoomId,
+                            channelId: currentChannelId,
+                            timestamp: Date.now()
+                        });
+                    }
+                }
+            });
+
+            // ==================== INITIALIZATION ====================
+            function init() {
+                // Set up username
+                if (!currentUsername) {
+                    const adjectives = ['Happy', 'Cool', 'Swift', 'Brave', 'Clever', 'Mighty', 'Noble', 'Quick',
+                        'Sharp', 'Wild'
+                    ];
+                    const nouns = ['Fox', 'Wolf', 'Bear', 'Hawk', 'Lion', 'Tiger', 'Eagle', 'Shark', 'Panda',
+                        'Dragon'
+                    ];
+                    currentUsername = adjectives[Math.floor(Math.random() * adjectives.length)] + '_' +
+                        nouns[Math.floor(Math.random() * nouns.length)] + '_' +
+                        Math.floor(Math.random() * 100);
+                    localStorage.setItem('chat_username', currentUsername);
+                }
+
+                // Ensure lobby is in rooms
+                if (!rooms.includes('lobby')) {
+                    rooms.unshift('lobby');
+                    localStorage.setItem('chat_rooms', JSON.stringify(rooms));
+                }
+
+                // Set current room
+                if (!rooms.includes(currentRoomId)) {
+                    currentRoomId = 'lobby';
+                    localStorage.setItem('chat_current_room', currentRoomId);
+                }
+                currentChannelId = localStorage.getItem('chat_current_channel_' + currentRoomId) || 'general';
+
+                // Update UI
+                $currentUsername.textContent = currentUsername;
+                $currentUserInitial.textContent = getInitial(currentUsername);
+                $currentUserAvatar.style.background = getAvatarColor(currentUsername);
+                const ch = defaultChannels.find(c => c.id === currentChannelId) || { name: currentChannelId, desc: '' };
+                $currentChannelName.textContent = ch.name || currentChannelId;
+                $currentChannelDesc.textContent = ch.desc || '';
+                $messageInput.placeholder = `Message #${ch.name || currentChannelId}`;
+
+                updateRoomSidebar();
+                updateChannelList();
+                setupBroadcastChannel(currentRoomId);
+                renderAllMessages();
+                updateMembersList();
+                updateRoomBadges();
+                buildEmojiPicker();
+                scrollToBottom();
+                updateEmptyState();
+                announcePresence();
+
+                // Initial sync request
+                setTimeout(() => {
+                    if (broadcastChannel) {
+                        broadcastChannel.postMessage({
+                            type: 'request_sync',
+                            from: currentUsername,
+                            roomId: currentRoomId,
+                            channelId: currentChannelId,
+                            timestamp: Date.now()
+                        });
+                    }
+                }, 500);
+
+                console.log('🚀 Discord-style Chat initialized!');
+                console.log(`👤 Username: ${currentUsername}`);
+                console.log(`🏠 Room: ${currentRoomId}`);
+                console.log(`📢 Channel: #${currentChannelId}`);
+                console.log('💡 Open another browser tab to test multi-user real-time chat!');
+                console.log('📋 Room ID to share:', currentRoomId);
+            }
+
+            init();
         })();
     </script>
 </body>

@@ -3,12 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Peer Chat</title>
-    <!-- GUN decentralized database -->
+    <title>Global Discord‑Style Chat (P2P via GUN)</title>
     <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/gun/sea.js"></script>
     <style>
-        /* (same gorgeous CSS as before – no changes needed) */
+        /* (all CSS unchanged, except we removed the .connection-status rule) */
         :root {
             --bg-primary: #313338;
             --bg-secondary: #2b2d31;
@@ -182,7 +181,6 @@
         .empty-state .big-icon { font-size: 60px; opacity: 0.5; }
         .empty-state h3 { font-weight: 700; font-size: 18px; color: var(--text-secondary); }
         .empty-state p { font-size: 13px; max-width: 300px; line-height: 1.5; }
-        .connection-status { position: fixed; bottom: 10px; left: 10px; background: var(--bg-tertiary); padding: 6px 12px; border-radius: 20px; font-size: 11px; color: var(--text-muted); z-index: 400; }
     </style>
 </head>
 <body>
@@ -259,25 +257,19 @@
         <div class="modal" id="modalContent"></div>
     </div>
     <div class="toast-container" id="toastContainer"></div>
-    <div class="connection-status" id="connectionStatus">⏳ Connecting to GUN network...</div>
 
     <script>
         (function() {
-            // Initialize GUN (decentralized database)
-            const gun = Gun(['https://gun-manhattan.herokuapp.com/gun']); // public relay peer
-            // Also try local relays for better connectivity
-            // const gun = Gun(['https://gun-us.herokuapp.com/gun', 'https://gun-eu.herokuapp.com/gun']);
-
+            const gun = Gun(['https://gun-manhattan.herokuapp.com/gun']);
             const APP_PREFIX = 'discord-global-';
 
-            // State
             let currentUsername = localStorage.getItem('chat_username_global') || '';
             let currentRoomId = localStorage.getItem('chat_current_room_global') || 'lobby';
             let currentChannelId = localStorage.getItem('chat_current_channel_' + currentRoomId + '_global') || 'general';
             let rooms = JSON.parse(localStorage.getItem('chat_rooms_global') || '["lobby"]');
             let userAvatarColors = {};
             let onlineUsers = {};
-            let messageCache = {}; // Local cache to avoid re-rendering everything
+            let messageCache = {};
 
             const defaultChannels = [
                 { id: 'general', name: 'general', icon: '#', desc: 'General discussion' },
@@ -286,7 +278,6 @@
                 { id: 'voice-chat', name: 'Voice Chat', icon: '🔊', desc: 'Voice channel (simulated)' },
             ];
 
-            // DOM refs (same IDs as before)
             const $roomSidebar = document.getElementById('roomSidebar');
             const $channelList = document.getElementById('channelList');
             const $messagesContainer = document.getElementById('messagesContainer');
@@ -314,9 +305,7 @@
             const $settingsBtn = document.getElementById('settingsBtn');
             const $toggleMembersBtn = document.getElementById('toggleMembersBtn');
             const $roomInfoBtn = document.getElementById('roomInfoBtn');
-            const $connectionStatus = document.getElementById('connectionStatus');
 
-            // Utility functions (same as before, but adapted)
             function getAvatarColor(username) {
                 if (userAvatarColors[username]) return userAvatarColors[username];
                 const colors = ['#5865f2','#eb459e','#f26522','#f0b232','#23a55a','#7983f5','#9b59b6','#e74c3c','#1abc9c','#3498db','#e67e22','#2ecc71','#e91e63','#00bcd4','#ff5722'];
@@ -334,7 +323,6 @@
             function generateId() { return 'msg_'+Date.now()+'_'+Math.random().toString(36).substr(2,9); }
             function showToast(msg,d=3000) { const t=document.createElement('div'); t.className='toast'; t.textContent=msg; $toastContainer.appendChild(t); setTimeout(()=>{ t.style.opacity='0'; t.style.transform='translateX(120%)'; t.style.transition='all 0.3s'; setTimeout(()=>t.remove(),300); },d); }
 
-            // Modal
             function showModal(title,bodyHTML,buttons) {
                 let html=`<h2>${title}</h2>${bodyHTML}<div class="btn-row">`;
                 buttons.forEach((btn,i)=>html+=`<button class="btn ${btn.cls||'btn-secondary'}" data-modal-action="${i}">${btn.text}</button>`);
@@ -349,13 +337,11 @@
             function closeModal(){ $modalOverlay.classList.remove('show'); }
             $modalOverlay.addEventListener('click',e=>{ if(e.target===$modalOverlay) closeModal(); });
 
-            // GUN interaction
             function getRoomRef(roomId) { return gun.get(APP_PREFIX+'room-'+roomId); }
             function getChannelRef(roomId, channelId) { return getRoomRef(roomId).get('channel-'+channelId); }
             function getMessagesRef(roomId, channelId) { return getChannelRef(roomId, channelId).get('messages'); }
             function getPresenceRef(roomId) { return getRoomRef(roomId).get('presence'); }
 
-            // Subscribe to messages for current room/channel
             let currentMessagesSubscription = null;
             function subscribeToMessages(roomId, channelId) {
                 if (currentMessagesSubscription) {
@@ -363,7 +349,6 @@
                     currentMessagesSubscription = null;
                 }
                 const ref = getMessagesRef(roomId, channelId);
-                // We'll use a set to track seen message IDs to avoid duplicates
                 const seenIds = new Set();
                 currentMessagesSubscription = ref.map().on((msg, id) => {
                     if (!msg || !id || seenIds.has(id)) return;
@@ -376,7 +361,6 @@
                         avatarColor: msg.avatarColor,
                         reactions: msg.reactions || {}
                     };
-                    // Add to local cache and render if for current channel
                     if (!messageCache[roomId]) messageCache[roomId] = {};
                     if (!messageCache[roomId][channelId]) messageCache[roomId][channelId] = [];
                     const msgs = messageCache[roomId][channelId];
@@ -391,7 +375,6 @@
                 });
             }
 
-            // Subscribe to presence
             function subscribeToPresence(roomId) {
                 getPresenceRef(roomId).map().on((data, username) => {
                     if (!username || !data) return;
@@ -404,7 +387,6 @@
                 });
             }
 
-            // Set own presence
             function setPresence(online) {
                 if (!currentUsername) return;
                 const ref = getPresenceRef(currentRoomId).get(currentUsername);
@@ -413,10 +395,8 @@
                     avatarColor: getAvatarColor(currentUsername),
                     lastSeen: Date.now()
                 });
-                // Set presence to expire after 60s of inactivity (handled by GUN's TTL? We'll manually clear later)
             }
 
-            // Send a message
             function sendMessage(text) {
                 if (!text || !currentUsername) return;
                 const msgId = generateId();
@@ -433,9 +413,7 @@
                 updateSendButton();
             }
 
-            // UI rendering (mostly same as before, but uses messageCache)
             function updateRoomSidebar() {
-                // Clear dynamic icons
                 document.querySelectorAll('.room-icon:not(#defaultRoomIcon)').forEach(el => el.remove());
                 const defaultIcon = document.getElementById('defaultRoomIcon');
                 defaultIcon.classList.toggle('active', currentRoomId === 'lobby');
@@ -585,9 +563,7 @@
                     const item = document.createElement('div');
                     item.className = 'emoji-item';
                     item.textContent = e;
-                    item.addEventListener('click', ()=>{
-                        insertEmoji(e);
-                    });
+                    item.addEventListener('click', ()=> insertEmoji(e));
                     $emojiPicker.appendChild(item);
                 });
             }
@@ -601,21 +577,11 @@
                 $emojiPicker.classList.remove('show');
             }
 
-            // Event listeners
-            $sendBtn.addEventListener('click', ()=>{
-                if ($messageInput.value.trim()) sendMessage($messageInput.value.trim());
-            });
-            $messageInput.addEventListener('keydown', e => {
-                if (e.key==='Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    if ($messageInput.value.trim()) sendMessage($messageInput.value.trim());
-                }
-            });
+            $sendBtn.addEventListener('click', ()=>{ if($messageInput.value.trim()) sendMessage($messageInput.value.trim()); });
+            $messageInput.addEventListener('keydown', e => { if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); if($messageInput.value.trim()) sendMessage($messageInput.value.trim()); } });
             $messageInput.addEventListener('input', updateSendButton);
             $emojiBtn.addEventListener('click', e => { e.stopPropagation(); $emojiPicker.classList.toggle('show'); });
-            document.addEventListener('click', e => {
-                if (!$emojiPicker.contains(e.target) && e.target!==$emojiBtn) $emojiPicker.classList.remove('show');
-            });
+            document.addEventListener('click', e => { if(!$emojiPicker.contains(e.target)&&e.target!==$emojiBtn) $emojiPicker.classList.remove('show'); });
             $addRoomBtn.addEventListener('click', ()=>{
                 showModal('Create or Join a Room', `
                     <label>Room ID</label>
@@ -625,8 +591,8 @@
                     {text:'Cancel',cls:'btn-secondary'},
                     {text:'Join Room',cls:'btn-primary',callback:()=>{
                         const roomId = document.getElementById('newRoomIdInput').value.trim().toLowerCase().replace(/[^a-z0-9-_]/g,'');
-                        if (!roomId || roomId.length<2) { showToast('Enter a valid Room ID'); return; }
-                        if (!rooms.includes(roomId)) { rooms.push(roomId); localStorage.setItem('chat_rooms_global',JSON.stringify(rooms)); }
+                        if(!roomId||roomId.length<2){ showToast('Enter a valid Room ID'); return; }
+                        if(!rooms.includes(roomId)){ rooms.push(roomId); localStorage.setItem('chat_rooms_global',JSON.stringify(rooms)); }
                         switchRoom(roomId);
                         showToast(`Joined room: ${roomId}`);
                     }}
@@ -641,7 +607,7 @@
                     {text:'Cancel',cls:'btn-secondary'},
                     {text:'Save',cls:'btn-primary',callback:()=>{
                         const newName = document.getElementById('settingsUsername').value.trim();
-                        if (!newName || newName.length<2) { showToast('Username min 2 chars'); return; }
+                        if(!newName||newName.length<2){ showToast('Username min 2 chars'); return; }
                         currentUsername = newName;
                         localStorage.setItem('chat_username_global', currentUsername);
                         $currentUsername.textContent = currentUsername;
@@ -652,8 +618,7 @@
                     }}
                 ]);
             });
-            $roomHeader.addEventListener('click', ()=> switchRoomModal());
-            function switchRoomModal() {
+            $roomHeader.addEventListener('click', ()=>{
                 const roomList = [...new Set(rooms)].map(r => `
                     <div class="channel-item" data-switch-room="${sanitize(r)}" style="cursor:pointer; ${r===currentRoomId?'background:var(--channel-active);':''}">
                         ${getRoomIcon(r)} ${sanitize(r)} ${r===currentRoomId?'<span style="margin-left:auto;color:var(--green);">●</span>':''}
@@ -664,7 +629,7 @@
                     switchRoom(el.dataset.switchRoom);
                     closeModal();
                 })), 100);
-            }
+            });
             $toggleMembersBtn.addEventListener('click', ()=> $membersSidebar.style.display = $membersSidebar.style.display==='none'?'flex':'none');
             $roomInfoBtn.addEventListener('click', ()=>{
                 showModal(`Room: ${sanitize(currentRoomId)}`, `
@@ -681,33 +646,25 @@
                 });
             });
 
-            // GUN connection status
-            gun.on('hi', () => { $connectionStatus.textContent = '🟢 Connected to GUN network'; });
-            gun.on('bye', () => { $connectionStatus.textContent = '🔴 Disconnected – retrying...'; });
+            setInterval(() => { if(currentUsername) setPresence(true); }, 20000);
 
-            // Periodic presence refresh
-            setInterval(() => {
-                if (currentUsername) setPresence(true);
-            }, 20000);
-
-            // Init
             function init() {
-                if (!currentUsername) {
-                    const adj = ['Happy','Cool','Swift','Brave','Mighty'];
-                    const nouns = ['Fox','Wolf','Panda','Dragon','Tiger'];
-                    currentUsername = adj[Math.floor(Math.random()*adj.length)]+'_'+nouns[Math.floor(Math.random()*nouns.length)]+'_'+Math.floor(Math.random()*100);
-                    localStorage.setItem('chat_username_global', currentUsername);
+                if(!currentUsername){
+                    const adj=['Happy','Cool','Swift','Brave','Mighty'];
+                    const nouns=['Fox','Wolf','Panda','Dragon','Tiger'];
+                    currentUsername=adj[Math.floor(Math.random()*adj.length)]+'_'+nouns[Math.floor(Math.random()*nouns.length)]+'_'+Math.floor(Math.random()*100);
+                    localStorage.setItem('chat_username_global',currentUsername);
                 }
-                if (!rooms.includes('lobby')) { rooms.unshift('lobby'); localStorage.setItem('chat_rooms_global',JSON.stringify(rooms)); }
-                if (!rooms.includes(currentRoomId)) currentRoomId = 'lobby';
-                currentChannelId = localStorage.getItem('chat_current_channel_'+currentRoomId+'_global')||'general';
+                if(!rooms.includes('lobby')){ rooms.unshift('lobby'); localStorage.setItem('chat_rooms_global',JSON.stringify(rooms)); }
+                if(!rooms.includes(currentRoomId)) currentRoomId='lobby';
+                currentChannelId=localStorage.getItem('chat_current_channel_'+currentRoomId+'_global')||'general';
 
-                $currentUsername.textContent = currentUsername;
-                $currentUserInitial.textContent = getInitial(currentUsername);
-                $currentUserAvatar.style.background = getAvatarColor(currentUsername);
+                $currentUsername.textContent=currentUsername;
+                $currentUserInitial.textContent=getInitial(currentUsername);
+                $currentUserAvatar.style.background=getAvatarColor(currentUsername);
                 updateRoomSidebar();
                 updateChannelList();
-                subscribeToMessages(currentRoomId, currentChannelId);
+                subscribeToMessages(currentRoomId,currentChannelId);
                 subscribeToPresence(currentRoomId);
                 setPresence(true);
                 buildEmojiPicker();
@@ -717,7 +674,6 @@
             }
             init();
 
-            // Cleanup on unload
             window.addEventListener('beforeunload', ()=>{
                 getPresenceRef(currentRoomId).get(currentUsername).put({online:false});
             });

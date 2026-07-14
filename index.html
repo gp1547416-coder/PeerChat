@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gray Chat – Real P2P</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+    <!-- PeerJS for WebRTC signaling -->
+    <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
+    <style>
+        /* ─── same dark theme as before ─── */
+        *,
+        *::before,
+        *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        :root {
+            --bg-primary: #0f0f11;
+            --bg-secondary: #18181b;
+            --bg-tertiary: #232326;
+            --bg-hover: #2c2c30;
+            --bg-input: #2a2a2e;
+            --border-color: #2f2f33;
+            --border-light: #3d3d42;
+            --text-primary: #f0f0f2;
+            --text-secondary: #a8a8b3;
+            --text-muted: #71717a;
+            --accent: #7b8c9e;
+            --accent-hover: #9aabbb;
+            --accent-dim: rgba(123, 140, 158, 0.15);
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+            --radius: 10px;
+            --radius-sm: 6px;
+            --transition: 0.2s ease;
+            --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            --sidebar-width: 260px;
+            --header-height: 52px;
+            --input-height: 60px;
+        }
+        html,
+        body {
+            height: 100%;
+            font-family: var(--font);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            overflow: hidden;
+        }
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-light);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-muted);
+        }
+        .app {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            background: var(--bg-primary);
+        }
+        .sidebar {
+            width: var(--sidebar-width);
+            min-width: var(--sidebar-width);
+            background: var(--bg-secondary);
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border-color);
+            height: 100vh;
+            overflow: hidden;
+            flex-shrink: 0;
+            z-index: 2;
+        }
+        .server-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border-color);
+            min-height: var(--header-height);
+            background: var(--bg-secondary);
+            cursor: default;
+            user-select: none;
+        }
+        .server-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: var(--radius-sm);
+            background: linear-gradient(145deg, #3a3a40, #222226);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 16px;
+            color: var(--text-primary);
+            border: 1px solid var(--border-light);
+            flex-shrink: 0;
+        }
+        .server-name {
+            font-weight: 700;
+            font-size: 15px;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .server-badge {
+            margin-left: auto;
+            font-size: 10px;
+            background: var(--accent-dim);
+            color: var(--accent);
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-weight: 500;
+            border: 1px solid rgba(123, 140, 158, 0.2);
+        }
+        .channel-section {
+            padding: 12px 14px 4px 14px;
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+        .channel-heading {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-muted);
+            padding: 6px 4px 8px 4px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .channel-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 10px;
+            border-radius: var(--radius-sm);
+            cursor: default;
+            color: var(--text-secondary);
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 1px;
+        }
+        .channel-item .hash {
+            color: var(--text-muted);
+            font-weight: 400;
+            font-size: 15px;
+            opacity: 0.7;
+        }
+        .channel-item .channel-name {
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .user-section {
+            padding: 8px 14px 14px 14px;
+            border-top: 1px solid var(--border-color);
+            max-height: 200px;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+        .user-heading {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-muted);
+            padding: 6px 4px 8px 4px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .user-heading .count {
+            font-weight: 400;
+            font-size: 10px;
+            background: var(--bg-tertiary);
+            padding: 1px 8px;
+            border-radius: 20px;
+        }
+        .user-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 4px 8px;
+            border-radius: var(--radius-sm);
+            transition: var(--transition);
+            cursor: default;
+            margin-bottom: 1px;
+        }
+        .user-item:hover {
+            background: var(--bg-hover);
+        }
+        .user-avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 600;
+            color: #fff;
+            flex-shrink: 0;
+            text-transform: uppercase;
+            position: relative;
+            background: #3d3d42;
+        }
+        .user-avatar .status-dot {
+            position: absolute;
+            bottom: -1px;
+            right: -1px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            border: 2px solid var(--bg-secondary);
+            background: #23a55a;
+        }
+        .user-name {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .user-name.you {
+            color: var(--accent);
+        }
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-primary);
+            min-width: 0;
+            height: 100vh;
+        }
+        .chat-header {
+            display: flex;
+            align-items: center;
+            padding: 0 22px;
+            min-height: var(--header-height);
+            border-bottom: 1px solid var(--border-color);
+            background: var(--bg-secondary);
+            flex-shrink: 0;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .chat-header .room-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .chat-header .room-id {
+            font-size: 13px;
+            background: var(--bg-tertiary);
+            padding: 2px 10px;
+            border-radius: 20px;
+            color: var(--accent);
+            font-weight: 500;
+            letter-spacing: 0.3px;
+            border: 1px solid var(--border-light);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .chat-header .room-id:hover {
+            background: var(--bg-hover);
+        }
+        .chat-header .header-actions {
+            margin-left: auto;
+            display: flex;
+            gap: 6px;
+            color: var(--text-muted);
+        }
+        .chat-header .header-actions button {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 16px;
+            cursor: pointer;
+            padding: 6px 8px;
+            border-radius: var(--radius-sm);
+            transition: var(--transition);
+        }
+        .chat-header .header-actions button:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+        .chat-header .join-input {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--bg-input);
+            border-radius: var(--radius-sm);
+            padding: 2px 6px 2px 10px;
+            border: 1px solid var(--border-color);
+        }
+        .chat-header .join-input input {
+            background: transparent;
+            border: none;
+            color: var(--text-primary);
+            font-size: 13px;
+            padding: 4px 0;
+            width: 90px;
+            outline: none;
+            font-family: var(--font);
+        }
+        .chat-header .join-input input::placeholder {
+            color: var(--text-muted);
+        }
+        .chat-header .join-input button {
+            background: var(--accent);
+            border: none;
+            color: #fff;
+            padding: 4px 10px;
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: var(--transition);
+        }
+        .chat-header .join-input button:hover {
+            background: var(--accent-hover);
+        }
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 22px 8px 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            background: var(--bg-primary);
+        }
+        .message-date-divider {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 12px 0 14px 0;
+            font-size: 12px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+        .message-date-divider::before,
+        .message-date-divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border-color);
+            margin: 0 16px;
+        }
+        .message-group {
+            display: flex;
+            gap: 12px;
+            padding: 4px 0;
+            transition: var(--transition);
+            animation: fadeSlideUp 0.25s ease forwards;
+        }
+        .message-group:hover {
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: var(--radius-sm);
+        }
+        .message-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 600;
+            color: #fff;
+            text-transform: uppercase;
+            margin-top: 2px;
+            background: #3d3d42;
+        }
+        .message-body {
+            flex: 1;
+            min-width: 0;
+        }
+        .message-meta {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .message-username {
+            font-weight: 600;
+            font-size: 14px;
+            color: var(--text-primary);
+        }
+        .message-timestamp {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+        .message-content {
+            font-size: 14.5px;
+            line-height: 1.5;
+            color: var(--text-primary);
+            word-wrap: break-word;
+            padding: 2px 0 2px 0;
+        }
+        .system-message {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 6px 0;
+            font-size: 12.5px;
+            color: var(--text-muted);
+            gap: 8px;
+        }
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 0 8px 0;
+            color: var(--text-muted);
+            font-size: 13px;
+            font-weight: 400;
+            opacity: 0.8;
+        }
+        .typing-indicator .dots {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+        }
+        .typing-indicator .dots span {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            animation: typingBounce 1.4s infinite both;
+        }
+        .typing-indicator .dots span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+        .typing-indicator .dots span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+        @keyframes typingBounce {
+            0%,
+            80%,
+            100% {
+                transform: scale(0.6);
+                opacity: 0.4;
+            }
+            40% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+        @keyframes fadeSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .input-area {
+            padding: 12px 22px 20px 22px;
+            flex-shrink: 0;
+            background: var(--bg-primary);
+            border-top: 1px solid var(--border-color);
+        }
+        .input-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-input);
+            border-radius: var(--radius);
+            padding: 0 14px;
+            border: 1px solid var(--border-color);
+            transition: var(--transition);
+        }
+        .input-wrapper:focus-within {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-dim);
+        }
+        .input-wrapper .input-icon {
+            color: var(--text-muted);
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+        .input-wrapper input {
+            flex: 1;
+            background: none;
+            border: none;
+            padding: 14px 0;
+            font-size: 14px;
+            color: var(--text-primary);
+            font-family: var(--font);
+            outline: none;
+            min-width: 0;
+        }
+        .input-wrapper input::placeholder {
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+        .input-wrapper .input-actions {
+            display: flex;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+        .input-wrapper .input-actions button {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 17px;
+            cursor: pointer;
+            padding: 6px 6px;
+            border-radius: var(--radius-sm);
+            transition: var(--transition);
+        }
+        .input-wrapper .input-actions button:hover {
+            color: var(--text-primary);
+            background: var(--bg-hover);
+        }
+        .input-wrapper .send-btn {
+            background: var(--accent);
+            color: #fff !important;
+            padding: 6px 14px !important;
+            border-radius: var(--radius-sm) !important;
+            font-size: 14px !important;
+            font-weight: 600;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .input-wrapper .send-btn:hover {
+            background: var(--accent-hover) !important;
+            color: #fff !important;
+            transform: scale(1.02);
+        }
+        .input-wrapper .send-btn:active {
+            transform: scale(0.96);
+        }
+        .input-wrapper .send-btn i {
+            font-size: 14px;
+        }
+        .toast {
+            position: fixed;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-light);
+            padding: 10px 22px;
+            border-radius: var(--radius);
+            font-size: 13px;
+            color: var(--text-secondary);
+            box-shadow: var(--shadow);
+            z-index: 999;
+            opacity: 0;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            pointer-events: none;
+            backdrop-filter: blur(12px);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .toast.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+        .toast i {
+            color: var(--accent);
+            font-size: 16px;
+        }
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-muted);
+            text-align: center;
+            padding: 40px;
+            gap: 12px;
+        }
+        .empty-state i {
+            font-size: 48px;
+            opacity: 0.3;
+            color: var(--text-muted);
+        }
+        .empty-state h3 {
+            font-weight: 500;
+            color: var(--text-secondary);
+            font-size: 18px;
+        }
+        .empty-state p {
+            font-size: 14px;
+            max-width: 300px;
+            line-height: 1.5;
+        }
+        @media (max-width: 700px) {
+            :root {
+                --sidebar-width: 200px;
+            }
+            .chat-header .join-input input {
+                width: 60px;
+            }
+            .messages {
+                padding: 12px 14px 8px 14px;
+            }
+            .input-area {
+                padding: 10px 14px 16px 14px;
+            }
+            .chat-header {
+                padding: 0 14px;
+            }
+        }
+        @media (max-width: 540px) {
+            .sidebar {
+                width: 56px;
+                min-width: 56px;
+            }
+            .server-header {
+                padding: 10px 10px;
+                justify-content: center;
+            }
+            .server-name,
+            .server-badge {
+                display: none;
+            }
+            .server-icon {
+                width: 32px;
+                height: 32px;
+                font-size: 14px;
+            }
+            .channel-item .channel-name,
+            .channel-heading span,
+            .user-item .user-name,
+            .user-heading span,
+            .user-heading .count {
+                display: none;
+            }
+            .channel-item {
+                padding: 8px;
+                justify-content: center;
+            }
+            .channel-item .hash {
+                font-size: 18px;
+                opacity: 0.6;
+            }
+            .user-section {
+                padding: 6px 6px 10px 6px;
+            }
+            .user-item {
+                padding: 6px;
+                justify-content: center;
+            }
+            .user-avatar {
+                width: 28px;
+                height: 28px;
+                font-size: 10px;
+            }
+            .user-avatar .status-dot {
+                width: 8px;
+                height: 8px;
+            }
+            .channel-section {
+                padding: 8px 6px 4px 6px;
+            }
+            .message-avatar {
+                width: 28px;
+                height: 28px;
+                font-size: 11px;
+            }
+            .message-username {
+                font-size: 13px;
+            }
+            .message-content {
+                font-size: 13.5px;
+            }
+            .input-wrapper input {
+                font-size: 13px;
+                padding: 12px 0;
+            }
+            .input-wrapper .send-btn span {
+                display: none;
+            }
+            .input-wrapper .send-btn {
+                padding: 6px 10px !important;
+            }
+            .chat-header .header-actions button {
+                font-size: 14px;
+                padding: 4px 6px;
+            }
+            .chat-header .room-id {
+                font-size: 11px;
+                padding: 1px 6px;
+            }
+            .chat-header .join-input input {
+                width: 50px;
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app" id="app">
+        <!-- Sidebar (unchanged) -->
+        <aside class="sidebar">
+            <div class="server-header">
+                <div class="server-icon">G</div>
+                <span class="server-name">Gray Chat</span>
+                <span class="server-badge" id="connectionBadge">● Connecting</span>
+            </div>
+            <div class="channel-section">
+                <div class="channel-heading">
+                    <span>Room</span>
+                </div>
+                <div class="channel-item active">
+                    <span class="hash">#</span>
+                    <span class="channel-name" id="roomDisplay">general</span>
+                </div>
+            </div>
+            <div class="user-section">
+                <div class="user-heading">
+                    <span>Users</span>
+                    <span class="count" id="userCount">0</span>
+                </div>
+                <div id="userList"></div>
+            </div>
+        </aside>
+
+        <!-- Main chat -->
+        <main class="main">
+            <div class="chat-header">
+                <div class="room-info">
+                    <span class="channel-icon">#</span>
+                    <span class="room-id" id="roomIdDisplay" title="Click to copy room ID">room-xxxx</span>
+                    <span class="room-id" id="peerIdDisplay" title="Your peer ID" style="background:var(--bg-hover);font-size:11px;color:var(--text-muted);">you: ...</span>
+                </div>
+                <div class="join-input" id="joinRoomContainer">
+                    <input type="text" id="joinRoomInput" placeholder="Join room" />
+                    <button id="joinRoomBtn">Join</button>
+                </div>
+                <div class="header-actions">
+                    <button id="copyRoomBtn" title="Copy room ID"><i class="fas fa-copy"></i></button>
+                    <button id="newRoomBtn" title="New random room"><i class="fas fa-plus"></i></button>
+                </div>
+            </div>
+
+            <div class="messages" id="messages">
+                <div class="empty-state">
+                    <i class="fas fa-wifi"></i>
+                    <h3>Waiting for connection...</h3>
+                    <p>Share the room ID with others to start chatting.</p>
+                </div>
+            </div>
+
+            <div class="input-area">
+                <div class="input-wrapper">
+                    <span class="input-icon"><i class="fas fa-hashtag" style="opacity:0.4;"></i></span>
+                    <input type="text" id="messageInput" placeholder="Type a message..." autocomplete="off" />
+                    <div class="input-actions">
+                        <button id="emojiBtn"><i class="far fa-smile"></i></button>
+                        <button class="send-btn" id="sendBtn"><i class="fas fa-arrow-up"></i><span>Send</span></button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div class="toast" id="toast">
+        <i class="fas fa-info-circle"></i>
+        <span id="toastMessage">Welcome to Gray Chat!</span>
+    </div>
+
+    <script>
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        //  Gray Chat – Real P2P with PeerJS
+        //  No registration, no database, no websocket
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+        (function() {
+            'use strict';
+
+            // ─── DOM refs ───
+            const messagesEl = document.getElementById('messages');
+            const userListEl = document.getElementById('userList');
+            const userCountEl = document.getElementById('userCount');
+            const roomIdDisplay = document.getElementById('roomIdDisplay');
+            const peerIdDisplay = document.getElementById('peerIdDisplay');
+            const messageInput = document.getElementById('messageInput');
+            const sendBtn = document.getElementById('sendBtn');
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            const copyRoomBtn = document.getElementById('copyRoomBtn');
+            const newRoomBtn = document.getElementById('newRoomBtn');
+            const joinRoomInput = document.getElementById('joinRoomInput');
+            const joinRoomBtn = document.getElementById('joinRoomBtn');
+            const connectionBadge = document.getElementById('connectionBadge');
+
+            // ─── State ───
+            let currentUser = null;
+            let roomId = '';
+            let peer = null;
+            let connections = {}; // peerId -> data connection
+            let allUsers = []; // { id, name, color }
+            let messages = [];
+            let isHub = false;
+
+            const colors = [
+                '#5865f2', '#57f287', '#fee75c', '#eb459e', '#f0b232',
+                '#ed4245', '#23a55a', '#4752c4', '#a679d9', '#3b82f6',
+                '#f472b6', '#34d399', '#fb923c', '#a78bfa', '#22d3ee'
+            ];
+
+            function randomItem(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+            function randomColor() { return randomItem(colors); }
+
+            function generateUserName() {
+                const adj = ['Gray', 'Slate', 'Mist', 'Fog', 'Ash', 'Steel', 'Iron', 'Cloud', 'Shadow', 'Dusk'];
+                const noun = ['Cat', 'Fox', 'Wolf', 'Owl', 'Hawk', 'Lynx', 'Bear', 'Puma', 'Eagle', 'Shark'];
+                return randomItem(adj) + randomItem(noun) + (Math.floor(Math.random() * 900) + 100);
+            }
+
+            function getInitialUser() {
+                const stored = localStorage.getItem('graychat_user');
+                if (stored) {
+                    try {
+                        const parsed = JSON.parse(stored);
+                        if (parsed && parsed.name) return parsed;
+                    } catch (_) {}
+                }
+                const user = {
+                    id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                    name: generateUserName(),
+                    color: randomColor(),
+                };
+                localStorage.setItem('graychat_user', JSON.stringify(user));
+                return user;
+            }
+
+            function formatTime(ts) {
+                const d = new Date(ts);
+                return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+            }
+
+            function formatDate(ts) {
+                const d = new Date(ts);
+                const today = new Date();
+                const yesterday = new Date(today);
+                yesterday.setDate(yesterday.getDate() - 1);
+                if (d.toDateString() === today.toDateString()) return 'Today';
+                if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+                return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            }
+
+            function escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            // ─── Toast ───
+            let toastTimeout = null;
+
+            function showToast(msg, icon = 'fa-info-circle') {
+                toastMessage.textContent = msg;
+                toast.querySelector('i').className = 'fas ' + icon;
+                toast.classList.add('visible');
+                clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => {
+                    toast.classList.remove('visible');
+                }, 3000);
+            }
+
+            // ─── Render ───
+            function renderMessages() {
+                if (messages.length === 0) {
+                    messagesEl.innerHTML = `
+                <div class="empty-state">
+                  <i class="fas fa-comment-dots"></i>
+                  <h3>#${roomId || 'room'}</h3>
+                  <p>Be the first to say something!</p>
+                </div>
+              `;
+                    return;
+                }
+
+                let html = '';
+                let lastDate = '';
+                messages.forEach((m, idx) => {
+                    const dateStr = formatDate(m.timestamp);
+                    if (dateStr !== lastDate) {
+                        html += `<div class="message-date-divider">${dateStr}</div>`;
+                        lastDate = dateStr;
+                    }
+                    const prev = idx > 0 ? messages[idx - 1] : null;
+                    const sameUser = prev && prev.userId === m.userId && (m.timestamp - prev.timestamp < 300000);
+
+                    if (sameUser) {
+                        html += `
+                  <div class="message-group" style="padding-left:46px;">
+                    <div class="message-body">
+                      <div class="message-content">${escapeHtml(m.content)}</div>
+                    </div>
+                  </div>
+                `;
+                    } else {
+                        const user = allUsers.find(u => u.id === m.userId) || { name: m.userName || 'Unknown',
+                            color: '#3d3d42' };
+                        const isYou = m.userId === currentUser.id;
+                        html += `
+                  <div class="message-group">
+                    <div class="message-avatar" style="background:${user.color}">${(user.name || '?').charAt(0)}</div>
+                    <div class="message-body">
+                      <div class="message-meta">
+                        <span class="message-username" style="color:${user.color}">${isYou ? 'You' : escapeHtml(user.name)}</span>
+                        <span class="message-timestamp">${formatTime(m.timestamp)}</span>
+                      </div>
+                      <div class="message-content">${escapeHtml(m.content)}</div>
+                    </div>
+                  </div>
+                `;
+                    }
+                });
+
+                messagesEl.innerHTML = html;
+                messagesEl.scrollTop = messagesEl.scrollHeight;
+            }
+
+            function renderUsers() {
+                userListEl.innerHTML = '';
+                const sorted = [...allUsers].sort((a, b) => a.name.localeCompare(b.name));
+                sorted.forEach(u => {
+                    const isYou = u.id === currentUser.id;
+                    const div = document.createElement('div');
+                    div.className = 'user-item';
+                    div.innerHTML = `
+                <div class="user-avatar" style="background:${u.color}">
+                  ${u.name.charAt(0)}
+                  <span class="status-dot"></span>
+                </div>
+                <span class="user-name ${isYou ? 'you' : ''}">${isYou ? 'You' : escapeHtml(u.name)}</span>
+              `;
+                    userListEl.appendChild(div);
+                });
+                userCountEl.textContent = sorted.length;
+            }
+
+            // ─── Network helpers ───
+            function broadcastMessage(data) {
+                // Send to all connected peers (except ourselves)
+                const msg = { ...data, senderId: currentUser.id };
+                for (let pid in connections) {
+                    const conn = connections[pid];
+                    if (conn.open) {
+                        try { conn.send(msg); } catch (e) {}
+                    }
+                }
+            }
+
+            function sendToPeer(peerId, data) {
+                const conn = connections[peerId];
+                if (conn && conn.open) {
+                    try { conn.send(data); } catch (e) {}
+                }
+            }
+
+            function addMessage(content, userId, userName) {
+                const msg = {
+                    id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+                    userId: userId || currentUser.id,
+                    userName: userName || currentUser.name,
+                    content: content,
+                    timestamp: Date.now()
+                };
+                messages.push(msg);
+                renderMessages();
+                return msg;
+            }
+
+            // ─── PeerJS logic ───
+
+            function initPeer(room) {
+                roomId = room;
+                roomIdDisplay.textContent = roomId;
+
+                // Clean up old peer
+                if (peer) {
+                    peer.destroy();
+                    peer = null;
+                }
+
+                // First, create a peer with random ID to try to connect to room hub
+                const tempPeer = new Peer(undefined, {
+                    debug: 2,
+                    config: { 'iceServers': [{ 'urls': 'stun:stun.l.google.com:19302' }] }
+                });
+
+                tempPeer.on('open', (id) => {
+                    peerIdDisplay.textContent = 'you: ' + id;
+                    // Try to connect to the room ID
+                    const conn = tempPeer.connect(roomId, { reliable: true });
+                    let connected = false;
+
+                    conn.on('open', () => {
+                        // We connected to the hub – we are a client
+                        connected = true;
+                        connectionBadge.textContent = '● Connected (client)';
+                        connectionBadge.style.color = '#23a55a';
+                        showToast(`Joined room #${roomId} as client`, 'fa-plug');
+                        // Use this peer as our main
+                        peer = tempPeer;
+                        connections[roomId] = conn;
+                        // Send our user info to the hub
+                        conn.send({ type: 'user_info', user: currentUser });
+                        // Handle incoming messages from hub
+                        conn.on('data', (data) => handleMessage(data, conn));
+                        // On close, reconnect?
+                        conn.on('close', () => {
+                            showToast('Disconnected from hub', 'fa-exclamation-triangle');
+                            connectionBadge.textContent = '● Disconnected';
+                            connectionBadge.style.color = '#ed4245';
+                            // try to rejoin after delay
+                            setTimeout(() => initPeer(roomId), 3000);
+                        });
+                        // Update user list: we'll get a list from hub
+                    });
+
+                    // If connection fails, become hub
+                    tempPeer.on('error', (err) => {
+                        if (err.type === 'peer-unavailable' && !connected) {
+                            // Nobody is using the room ID, become hub
+                            tempPeer.destroy();
+                            createHub(roomId);
+                        } else if (!connected) {
+                            console.warn('PeerJS error:', err);
+                            // Try again after a moment
+                            setTimeout(() => initPeer(roomId), 2000);
+                        }
+                    });
+
+                    // Also if we get disconnected from the hub
+                    // We'll handle in conn 'close' event
+
+                    // Set a timeout: if we don't connect within 5s, become hub
+                    setTimeout(() => {
+                        if (!connected && !isHub) {
+                            // Still not connected, maybe the hub is slow? But we'll assume it doesn't exist
+                            tempPeer.destroy();
+                            createHub(roomId);
+                        }
+                    }, 5000);
+
+                    // Store peer reference for later use
+                    // We'll keep tempPeer in global
+                });
+
+                tempPeer.on('error', (err) => {
+                    console.warn('Peer error:', err);
+                    // If we can't even create a peer, retry
+                    if (err.type !== 'peer-unavailable') {
+                        setTimeout(() => initPeer(roomId), 3000);
+                    }
+                });
+
+                // Store peer globally for later cleanup
+                peer = tempPeer;
+            }
+
+            function createHub(roomId) {
+                isHub = true;
+                connectionBadge.textContent = '● Hub (host)';
+                connectionBadge.style.color = '#f0b232';
+                showToast(`Created room #${roomId} – you are the host`, 'fa-crown');
+
+                const hubPeer = new Peer(roomId, {
+                    debug: 2,
+                    config: { 'iceServers': [{ 'urls': 'stun:stun.l.google.com:19302' }] }
+                });
+
+                hubPeer.on('open', (id) => {
+                    peerIdDisplay.textContent = 'you: ' + id;
+                    peer = hubPeer;
+                    // Add ourselves to user list
+                    if (!allUsers.some(u => u.id === currentUser.id)) {
+                        allUsers.push(currentUser);
+                        renderUsers();
+                    }
+                    // Listen for connections
+                    hubPeer.on('connection', (conn) => {
+                        handleNewConnection(conn);
+                    });
+                    // Handle errors
+                    hubPeer.on('error', (err) => {
+                        console.warn('Hub error:', err);
+                        if (err.type === 'unavailable-id') {
+                            // Someone else took the room ID – we should become client
+                            isHub = false;
+                            hubPeer.destroy();
+                            initPeer(roomId);
+                        }
+                    });
+                });
+
+                hubPeer.on('error', (err) => {
+                    if (err.type === 'unavailable-id') {
+                        isHub = false;
+                        hubPeer.destroy();
+                        initPeer(roomId);
+                    }
+                });
+            }
+
+            function handleNewConnection(conn) {
+                const peerId = conn.peer;
+                connections[peerId] = conn;
+                conn.on('data', (data) => handleMessage(data, conn));
+                conn.on('close', () => {
+                    // Remove user
+                    const user = allUsers.find(u => u.id === peerId);
+                    if (user) {
+                        allUsers = allUsers.filter(u => u.id !== peerId);
+                        renderUsers();
+                        addSystemMessage(`${user.name} left`);
+                    }
+                    delete connections[peerId];
+                });
+                // Request user info
+                conn.send({ type: 'request_user_info' });
+            }
+
+            function handleMessage(data, conn) {
+                if (!data) return;
+                const type = data.type;
+
+                if (type === 'user_info') {
+                    // A new user joined (hub receives this)
+                    const user = data.user;
+                    if (!allUsers.some(u => u.id === user.id)) {
+                        allUsers.push(user);
+                        renderUsers();
+                        addSystemMessage(`${user.name} joined`);
+                        // Broadcast new user list to all clients (including the new one)
+                        broadcastUserList();
+                        // Also send existing messages? Maybe we can send history later.
+                    }
+                } else if (type === 'request_user_info') {
+                    // Client requesting user info from hub
+                    if (isHub) {
+                        // Send our user info (hub's user)
+                        sendToPeer(conn.peer, { type: 'user_info', user: currentUser });
+                        // Send full user list
+                        sendToPeer(conn.peer, { type: 'user_list', users: allUsers });
+                        // Send message history
+                        sendToPeer(conn.peer, { type: 'history', messages: messages });
+                    }
+                } else if (type === 'user_list') {
+                    // Client receives full user list from hub
+                    allUsers = data.users;
+                    renderUsers();
+                } else if (type === 'history') {
+                    // Client receives history
+                    messages = data.messages;
+                    renderMessages();
+                } else if (type === 'message') {
+                    // A new message from a user
+                    const msg = {
+                        id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+                        userId: data.userId || data.senderId,
+                        userName: data.userName || 'Unknown',
+                        content: data.content,
+                        timestamp: data.timestamp || Date.now()
+                    };
+                    messages.push(msg);
+                    renderMessages();
+                    // If we are hub, broadcast to all other clients
+                    if (isHub) {
+                        broadcastMessage({ type: 'message', ...msg });
+                    }
+                } else if (type === 'typing') {
+                    // Could implement typing indicator
+                } else {
+                    // Generic relay for messages from clients (hub relays)
+                    if (isHub) {
+                        // Relay to all except sender
+                        for (let pid in connections) {
+                            if (pid !== conn.peer) {
+                                sendToPeer(pid, data);
+                            }
+                        }
+                    }
+                }
+            }
+
+            function broadcastUserList() {
+                if (isHub) {
+                    const list = { type: 'user_list', users: allUsers };
+                    for (let pid in connections) {
+                        sendToPeer(pid, list);
+                    }
+                }
+            }
+
+            function addSystemMessage(text) {
+                const msg = {
+                    id: 'sys_' + Date.now(),
+                    userId: 'system',
+                    userName: 'System',
+                    content: '🛈 ' + text,
+                    timestamp: Date.now(),
+                    system: true
+                };
+                messages.push(msg);
+                renderMessages();
+                // If hub, broadcast to clients
+                if (isHub) {
+                    broadcastMessage({ type: 'message', ...msg });
+                }
+            }
+
+            function sendChatMessage(content) {
+                if (!content.trim()) return;
+                if (!peer) {
+                    showToast('Not connected to any room', 'fa-exclamation-triangle');
+                    return;
+                }
+                const msg = {
+                    type: 'message',
+                    userId: currentUser.id,
+                    userName: currentUser.name,
+                    content: content.trim(),
+                    timestamp: Date.now()
+                };
+                // Add locally
+                addMessage(content, currentUser.id, currentUser.name);
+
+                // If we are client, send to hub
+                if (!isHub) {
+                    // Send to hub (which is the connection with roomId)
+                    if (connections[roomId] && connections[roomId].open) {
+                        connections[roomId].send(msg);
+                    } else {
+                        showToast('Not connected to hub', 'fa-exclamation-triangle');
+                    }
+                } else {
+                    // Hub: broadcast to all clients (and we already added locally)
+                    broadcastMessage(msg);
+                }
+                messageInput.value = '';
+                messageInput.focus();
+            }
+
+            // ─── Join / Create room ───
+            function joinRoom(room) {
+                if (!room || !room.trim()) {
+                    showToast('Please enter a room ID', 'fa-exclamation-circle');
+                    return;
+                }
+                room = room.trim().toLowerCase().replace(/\s+/g, '-');
+                // Reset state
+                messages = [];
+                allUsers = [];
+                isHub = false;
+                if (peer) {
+                    peer.destroy();
+                    peer = null;
+                }
+                connections = {};
+                initPeer(room);
+                roomIdDisplay.textContent = room;
+            }
+
+            function createNewRoom() {
+                const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+                let id = '';
+                for (let i = 0; i < 6; i++) {
+                    id += chars.charAt(Math.floor(Math.random() * chars.length));
+                }
+                joinRoom(id);
+                showToast(`New room created: #${id}`, 'fa-plus-circle');
+            }
+
+            // ─── Init ───
+            function init() {
+                currentUser = getInitialUser();
+                // Check URL for room param
+                const params = new URLSearchParams(window.location.search);
+                const roomParam = params.get('room');
+                if (roomParam) {
+                    joinRoom(roomParam);
+                } else {
+                    // Create a random room
+                    createNewRoom();
+                }
+
+                // ─── Event listeners ───
+                sendBtn.addEventListener('click', () => sendChatMessage(messageInput.value));
+                messageInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        sendChatMessage(messageInput.value);
+                    }
+                });
+
+                copyRoomBtn.addEventListener('click', () => {
+                    navigator.clipboard.writeText(roomId).then(() => {
+                        showToast('Room ID copied!', 'fa-copy');
+                    }).catch(() => {
+                        // Fallback
+                        const input = document.createElement('input');
+                        input.value = roomId;
+                        document.body.appendChild(input);
+                        input.select();
+                        document.execCommand('copy');
+                        input.remove();
+                        showToast('Room ID copied!', 'fa-copy');
+                    });
+                });
+
+                newRoomBtn.addEventListener('click', createNewRoom);
+
+                joinRoomBtn.addEventListener('click', () => {
+                    const room = joinRoomInput.value.trim();
+                    if (room) {
+                        joinRoom(room);
+                        joinRoomInput.value = '';
+                    } else {
+                        showToast('Enter a room ID', 'fa-exclamation-circle');
+                    }
+                });
+
+                joinRoomInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        joinRoomBtn.click();
+                    }
+                });
+
+                document.getElementById('emojiBtn').addEventListener('click', () => {
+                    const emojis = ['😊', '😂', '❤️', '🔥', '👍', '🎉', '🤔', '👀', '✨', '💪', '🙌', '👋', '🤝', '💯', '🎯',
+                        '🌟', '⭐', '🌈', '☀️', '❄️'
+                    ];
+                    messageInput.value += randomItem(emojis);
+                    messageInput.focus();
+                });
+
+                // Auto-reconnect if peer disconnects?
+                // Already handled in initPeer error logic.
+            }
+
+            document.addEventListener('DOMContentLoaded', init);
+            if (document.readyState === 'complete' || document.readyState === 'interactive') {
+                init();
+            }
+
+        })();
+    </script>
+
+</body>
+</html>
